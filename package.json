@@ -22,7 +22,9 @@
     "check": "tsc --noEmit && tsc -p studio/tsconfig.json --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
     "format": "prettier --write .",
-    "sample": "tsc && node scripts/sample.mjs"
+    "sample": "tsc && node scripts/sample.mjs",
+    "studio": "node dist/cli.js studio",
+    "dev": "vite"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",

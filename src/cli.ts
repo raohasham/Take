@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { studio } from './studio.js'
 import { readFile, stat } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import { Command, Option } from 'commander'
@@ -95,6 +96,12 @@ for (const mode of ['record', 'render']) {
     else await visit(input)
   })
 }
+program
+  .command('studio')
+  .description('Open the local editor server')
+  .option('-p, --port <number>', 'HTTP port', Number, 3000)
+  .option('--host <address>', 'bind address', '127.0.0.1')
+  .action(({ port, host }) => studio(port, host))
 program.parseAsync().catch((error) => {
   console.error('Take: ' + error.message)
   process.exitCode = 1
