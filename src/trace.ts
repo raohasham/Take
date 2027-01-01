@@ -20,17 +20,29 @@ const picture = /^(?:resources|screencast)\/[\w@.-]+\.jpe?g$/
 
 // Parse only the event stream and screen pixels. Never extract paths, evaluate
 // selectors, or carry the DOM, request bodies or typed text into the edit.
-function readEvents(bytes: Uint8Array): Page[] {
+export type ScreenFrame = { timestamp: number; data: Uint8Array }
+type Compositor = { width: number; height: number; frames: ScreenFrame[] }
+function readEvents(bytes: Uint8Array, compositor?: Compositor): Page[] {
+  let epoch = 0
   const pages = new Map<string, Shot[]>()
   const inputs = new Map<string, Input>()
   for (const line of strFromU8(bytes).split('\n')) {
     if (!line.trim()) continue
     const e = JSON.parse(line)
+    if (
+      e.type === 'context-options' &&
+      Number.isFinite(e.wallTime) &&
+      Number.isFinite(e.monotonicTime)
+    )
+      epoch = e.wallTime - e.monotonicTime
     if (e.type === 'screencast-frame') {
       const key = e.file ?? 'resources/' + e.sha1
       if (typeof key !== 'string' || !picture.test(key) || !Number.isFinite(e.timestamp)) continue
       const shots = pages.get(e.pageId) ?? []
-      shots.push({ at: e.timestamp, key, width: e.width, height: e.height })
+      const paintTime = e.frameSwapWallTime - epoch
+      // Browser paint and trace event delivery run on different clocks.
+      const at = epoch && Math.abs(paintTime - e.timestamp) < 1000 ? paintTime : e.timestamp
+      shots.push({ at, key, width: e.width, height: e.height })
       pages.set(e.pageId, shots)
     }
     if (e.type === 'before' && methods.has(e.method)) {
@@ -55,13 +67,26 @@ function readEvents(bytes: Uint8Array): Page[] {
     }
     if (e.type === 'log' && input.x === undefined && Number.isFinite(e.time)) input.at = e.time
   }
+  if (compositor) {
+    if (!epoch) throw new Error('The Playwright trace has no clock reference')
+    const shots = compositor.frames.map(({ timestamp }, i) => ({
+      at: timestamp - epoch,
+      key: 'live/' + i,
+      width: compositor.width,
+      height: compositor.height,
+    }))
+    return [{ shots, inputs: [...inputs.values()] }]
+  }
   return [...pages].map(([id, shots]) => ({
     shots,
     inputs: [...inputs.values()].filter((i) => !i.page || i.page === id),
   }))
 }
 
-export function parseTrace(bytes: Uint8Array): Recording & { config?: Settings } {
+export function parseTrace(
+  bytes: Uint8Array,
+  compositor?: Compositor,
+): Recording & { config?: Settings } {
   if (bytes.length > maxBytes) throw new Error('Trace is larger than 128 MiB')
   let expanded = 0,
     count = 0
@@ -69,7 +94,7 @@ export function parseTrace(bytes: Uint8Array): Recording & { config?: Settings }
   try {
     files = unzipSync(bytes, {
       filter: (f) => {
-        if (f.name === 'take.json' && f.originalSize < 4096) return true
+        if (f.name === 'take.json' && f.originalSize < 1024 * 1024) return true
         const trace = /^[\w.-]+\.trace$/.test(f.name) && f.name !== 'test.trace'
         if (!trace && !picture.test(f.name)) return false
         expanded += f.originalSize
@@ -82,9 +107,10 @@ export function parseTrace(bytes: Uint8Array): Recording & { config?: Settings }
     if (e instanceof Error && e.message.includes('limits')) throw e
     throw new Error('Cannot open this ZIP. Choose a Playwright trace.zip.')
   }
+  if (compositor) compositor.frames.forEach((frame, i) => (files['live/' + i] = frame.data))
   const pages = Object.keys(files)
     .filter((k) => k.endsWith('.trace'))
-    .flatMap((k) => readEvents(files[k]))
+    .flatMap((k) => readEvents(files[k], compositor))
   const page = pages.sort((a, b) => b.shots.length - a.shots.length)[0]
   if (!page)
     throw new Error('No screenshots in this trace. Record with playwright test --trace on.')
@@ -138,6 +164,7 @@ export function saveProject(source: Recording, config: Settings) {
   const files: Record<string, Uint8Array> = {
     'take.json': strToU8(JSON.stringify(settings(config))),
   }
+  if (files['take.json'].length >= 1024 * 1024) throw new Error('Project settings exceed 1 MiB')
   const events: string[] = []
   const keys = new Map<string, string>()
   for (const { key, at } of source.frames) {

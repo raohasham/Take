@@ -2,47 +2,76 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Page } from '@playwright/test'
-import { maxBytes, parseTrace, saveProject } from './trace.js'
+import { maxBytes, parseTrace, saveProject, type ScreenFrame } from './trace.js'
 import { settings, type Settings } from './model.js'
 
-/**
- * Record a single page at viewport resolution in a fresh Playwright context.
- * The caller owns the page. Tracing and video must be off when entering.
- * Returns an editable Take ZIP, with no embedded Playwright source or network log.
- */
+export type CaptureOptions = {
+  fps?: number
+  jpegQuality?: number
+  settle?: number
+}
+
+/** Run in a fresh, fixed-size context without any existing video or trace recorder. */
 export async function capture(
   page: Page,
   run: (page: Page) => Promise<void>,
   style: Partial<Settings> = {},
+  { fps = 30, jpegQuality = 94, settle = 450 }: CaptureOptions = {},
 ) {
   const config = settings(style)
   const size = page.viewportSize()
   if (!size) throw new Error('Set a fixed viewport before starting Take capture.')
   if (!page.screencast?.start)
     throw new Error('Full-resolution capture requires Playwright 1.66 or later.')
+  if (!Number.isInteger(fps) || fps < 1 || fps > 60) throw new Error('Capture FPS must be 1–60')
+  if (!Number.isInteger(jpegQuality) || jpegQuality < 30 || jpegQuality > 100)
+    throw new Error('JPEG quality must be 30–100')
+  if (!Number.isInteger(settle) || settle < 0 || settle > 10000)
+    throw new Error('Settle time must be 0–10000 ms')
   const temp = await mkdtemp(join(tmpdir(), 'take-capture-'))
   const path = join(temp, 'trace.zip')
   const tracing = page.context().tracing
+  const frames: ScreenFrame[] = []
+  let total = 0
   try {
-    // The first consumer sets Playwright's shared screencast size. Start it
-    // before tracing to avoid the default 800px thumbnail stream.
-    await page.screencast.start({ size, quality: 95, onFrame: () => {} })
+    // Keep the continuous compositor stream. Trace thumbnails can be throttled
+    // during animations, so the trace is used only to recover input events.
+    await tracing.start({ screenshots: false, snapshots: false, sources: false })
     try {
-      await tracing.start({ screenshots: true, snapshots: false, sources: false })
+      await page.screencast.start({
+        size,
+        quality: jpegQuality,
+        fps,
+        onFrame: ({ timestamp, data }) => {
+          if (total > maxBytes) return
+          const previous = frames.at(-1)
+          if (previous && data.equals(previous.data)) return
+          if (
+            previous &&
+            frames.length > 1 &&
+            Math.round(((timestamp - frames[0].timestamp) * fps) / 1000) ===
+              Math.round(((previous.timestamp - frames[0].timestamp) * fps) / 1000)
+          ) {
+            total -= frames.pop()!.data.length
+          }
+          total += data.length
+          if (total <= maxBytes) frames.push({ timestamp, data })
+        },
+      })
       try {
         await run(page)
-        // Allow the final paint and screencast acknowledgement to arrive.
-        await page.waitForTimeout(250)
+        if (settle > 0) await page.waitForTimeout(settle)
       } finally {
-        await tracing.stop({ path })
+        if (!page.isClosed()) await page.screencast.stop()
       }
     } finally {
-      if (!page.isClosed()) await page.screencast.stop()
+      await tracing.stop({ path })
     }
-    const bytes = await readFile(path)
-    if (bytes.length > maxBytes)
-      throw new Error('Recording is too large. Capture a shorter sequence.')
-    return saveProject(parseTrace(bytes), config)
+    if (total > maxBytes)
+      throw new Error('Capture exceeded 128 MiB. Reduce the viewport, frame rate or JPEG quality.')
+    if (!frames.length) throw new Error('No browser frames were captured.')
+    const recording = parseTrace(await readFile(path), { ...size, frames })
+    return saveProject(recording, config)
   } finally {
     await rm(temp, { recursive: true, force: true })
   }
