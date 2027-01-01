@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.take/
+takes/
+test-results/
+playwright-report/
+*.zip
+*.tgz
+.env*
+.DS_Store

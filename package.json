@@ -1,0 +1,46 @@
+{
+  "name": "@raohasham/take",
+  "version": "0.1.0",
+  "description": "Turn Playwright tests and traces into polished product videos and GIFs, locally.",
+  "type": "module",
+  "bin": {
+    "take": "dist/cli.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/raohasham/Take.git"
+  },
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "files": [
+    "dist",
+    "examples"
+  ],
+  "scripts": {
+    "build": "tsc && vite build",
+    "check": "tsc --noEmit && tsc -p studio/tsconfig.json --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "format": "prettier --write ."
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "commander": "^15.1.0",
+    "fflate": "^0.8.4"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^6.0.3",
+    "@fontsource/ibm-plex-mono": "^6.0.2",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "lucide-react": "^1.98.0",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
