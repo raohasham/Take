@@ -18,7 +18,7 @@
     "examples"
   ],
   "scripts": {
-    "build": "tsc && vite build",
+    "build": "tsc && vite build && node scripts/notices.mjs",
     "check": "tsc --noEmit && tsc -p studio/tsconfig.json --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
     "format": "prettier --write .",

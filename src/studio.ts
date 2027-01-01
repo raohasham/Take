@@ -8,6 +8,7 @@ const types: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.zip': 'application/zip',
   '.svg': 'image/svg+xml',
+  '.txt': 'text/plain; charset=utf-8',
 }
 export function studio(port: number, host: string) {
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid port')
