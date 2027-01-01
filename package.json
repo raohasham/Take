@@ -24,7 +24,8 @@
     "format": "prettier --write .",
     "sample": "tsc && node scripts/sample.mjs",
     "studio": "node dist/cli.js studio",
-    "dev": "vite"
+    "dev": "vite",
+    "e2e": "playwright test -c e2e/playwright.config.ts"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",

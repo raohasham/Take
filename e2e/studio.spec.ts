@@ -1,0 +1,115 @@
+import { test, expect } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { readFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { settings } from '../src/model'
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('canvas')).toBeVisible()
+})
+
+test('seeks, plays, pauses, edits, restores history, round-trips CLI settings', async ({
+  page,
+}) => {
+  const btn = (name: string) => page.getByRole('button', { name, exact: true })
+  const preview = page.locator('canvas')
+  const before = await preview.screenshot()
+  await btn('Next action').click()
+  await expect.poll(async () => !(await preview.screenshot()).equals(before)).toBe(true)
+  await btn('Play').click()
+  await page.waitForTimeout(300)
+  await btn('Pause').click()
+  await btn('moss background').click()
+  await btn('Undo').click()
+  await expect(btn('dusk background')).toHaveAttribute('aria-pressed', 'true')
+  await btn('Redo').click()
+  await page.getByLabel('Aspect ratio').selectOption('1:1')
+  await expect(preview).toHaveAttribute('height', '1280')
+  await btn('Motion').click()
+  await page.getByRole('switch', { name: 'Auto zoom' }).click()
+  await expect(page.locator('.zooms button')).toHaveCount(0)
+  await btn('Timing').click()
+  await page.getByRole('slider', { name: /Start/ }).press('ArrowRight')
+  const pending = page.waitForEvent('download')
+  await btn('Save JSON').click()
+  const config = settings(JSON.parse(await readFile(await (await pending).path(), 'utf8')))
+  expect(config).toMatchObject({ theme: 'moss', zoom: 1, aspect: '1:1', start: 0.001 })
+  await btn('Dolomites trip').click()
+  await btn('Reset edits').click()
+  await page.locator('input[accept=".json"]').setInputFiles(await (await pending).path())
+  await expect(preview).toHaveAttribute('height', '1280')
+})
+
+test('opens a local trace, rejects invalid input and never posts the file', async ({ page }) => {
+  const sent: string[] = []
+  page.on('request', (req) => {
+    if (req.method() !== 'GET' || !req.url().startsWith('http://127.0.0.1:4186/'))
+      sent.push(req.url())
+  })
+  await page.getByRole('button', { name: 'Import trace' }).click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByText('Choose a trace', { exact: false }).click()
+  await (await chooser).setFiles(resolve('studio/public/roam.zip'))
+  await expect(page.getByRole('button', { name: 'roam', exact: true })).toBeVisible()
+  await page
+    .locator('input[accept=".zip"]')
+    .setInputFiles({ name: 'broken.zip', mimeType: 'application/zip', buffer: Buffer.from('x') })
+  await expect(page.getByRole('alert')).toContainText('Cannot open')
+  await expect(page.locator('canvas')).toBeVisible()
+  expect(sent.filter((url) => !url.startsWith('blob:'))).toEqual([])
+})
+for (const format of ['GIF', 'MP4']) {
+  test('exports a decodable ' + format, async ({ page }, info) => {
+    await page.getByRole('button', { name: 'Export video' }).click()
+    await page.getByRole('button', { name: format, exact: true }).click()
+    if (
+      format === 'MP4' &&
+      !(await page.evaluate(
+        async () =>
+          typeof VideoEncoder !== 'undefined' &&
+          (
+            await VideoEncoder.isConfigSupported({
+              codec: 'avc1.42001f',
+              width: 1280,
+              height: 720,
+              bitrate: 5000000,
+              framerate: 30,
+            })
+          ).supported,
+      ))
+    ) {
+      await page.getByRole('button', { name: 'Export MP4' }).click()
+      await expect(page.getByRole('alert')).toContainText('H.264')
+      return
+    }
+    const download = page.waitForEvent('download', { timeout: 80000 })
+    await page.getByRole('button', { name: 'Export ' + format }).click()
+    const file = info.outputPath('studio.' + format.toLowerCase())
+    await (await download).saveAs(file)
+    const stream = JSON.parse(
+      execFileSync('ffprobe', ['-loglevel', 'error', '-show_streams', '-of', 'json', file], {
+        encoding: 'utf8',
+      }),
+    ).streams[0]
+    expect(stream.codec_name).toBe(format === 'GIF' ? 'gif' : 'h264')
+    expect(stream.width).toBe(format === 'GIF' ? 640 : 1280)
+    expect(+stream.duration).toBeGreaterThan(7)
+    execFileSync('ffmpeg', ['-v', 'error', '-xerror', '-i', file, '-f', 'null', '-'])
+  })
+}
+test('fits a narrow phone and desktop without horizontal scrolling', async ({ page }) => {
+  for (const [width, height] of [
+    [320, 700],
+    [390, 844],
+    [820, 1050],
+    [1024, 720],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+    const rect = await page.locator('canvas').boundingBox()
+    expect(rect!.x).toBeGreaterThanOrEqual(0)
+    expect(rect!.width + rect!.x).toBeLessThanOrEqual(width)
+  }
+})
