@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 import { studio } from './studio.js'
-import { readFile, stat } from 'node:fs/promises'
-import { basename, resolve } from 'node:path'
+import { readFile, stat, mkdir, writeFile } from 'node:fs/promises'
+import { basename, resolve, dirname } from 'node:path'
 import { Command, Option } from 'commander'
 import { settings, themes, aspectRatios } from './model.js'
 import { record } from './record.js'
-import { maxBytes, parseTrace } from './trace.js'
-import { render } from './render.js'
+import { maxBytes, parseTrace, saveProject } from './trace.js'
 
 const program = new Command()
   .name('take')
@@ -23,7 +22,9 @@ for (const mode of ['record', 'render']) {
         : 'Render a trace without re-running tests',
     )
     .option('-o, --output <path>', 'output file stem or path (default takes/<name>)')
-    .addOption(new Option('-f, --format <type>', 'export format').choices(['mp4', 'gif', 'both']))
+    .addOption(
+      new Option('-f, --format <type>', 'export format').choices(['mp4', 'gif', 'both', 'project']),
+    )
     .option('-c, --config <json>', 'settings file saved in Take Studio')
     .option('--theme <name>', 'background: ' + Object.keys(themes).join(', ') + ' or #rrggbb')
     .addOption(new Option('--aspect <ratio>', 'output aspect ratio').choices([...aspectRatios]))
@@ -45,7 +46,7 @@ for (const mode of ['record', 'render']) {
       command.opts()
     for (const key of ['cursor', 'chrome', 'ripple'])
       if (command.getOptionValueSource(key) === 'default') delete overrides[key]
-    const style = settings({
+    const preset = settings({
       ...settings(config ? JSON.parse(await readFile(config, 'utf8')) : {}),
       ...overrides,
     })
@@ -54,18 +55,27 @@ for (const mode of ['record', 'render']) {
     if (fps !== undefined && !(Number.isInteger(fps) && fps >= 1 && fps <= 60))
       throw new Error('FPS must be an integer between 1 and 60')
     const path = output ?? 'takes/' + basename(input).replace(/(\.(spec|test))?\.[^.]+$/, '')
-    const ext = path.match(/\.(gif|mp4)$/i)?.[1].toLowerCase()
-    const type = format ?? ext ?? 'mp4'
+    const ext = path.match(/\.(gif|mp4|zip)$/i)?.[1].toLowerCase()
+    const type = format ?? (ext === 'zip' ? 'project' : ext) ?? 'mp4'
     const root = ext ? path.slice(0, -4) : path
     const seen = new Set<string>()
     async function visit(file: string, id = '') {
       if ((await stat(file)).size > maxBytes) throw new Error('Trace is larger than 128 MiB')
       const source = parseTrace(await readFile(file))
+      const style = config ? preset : settings({ ...source.config, ...overrides })
       for (const kind of type === 'both' ? ['mp4', 'gif'] : [type]) {
-        const out = resolve(root + (id ? '-' + id : '') + '.' + kind)
+        const out = resolve(root + (id ? '-' + id : '') + '.' + (kind === 'project' ? 'zip' : kind))
         if (seen.has(out))
           throw new Error('Duplicate output name. Narrow your selection with --grep.')
         seen.add(out)
+        if (kind === 'project') {
+          const zip = saveProject(source, style)
+          await mkdir(dirname(out), { recursive: true })
+          await writeFile(out, zip, { flag: 'wx' })
+          console.log('✓ ' + out + '  Open this ZIP in Take Studio')
+          continue
+        }
+        const { render } = await import('./render.js')
         const gif = kind === 'gif'
         const info = await render(
           source,

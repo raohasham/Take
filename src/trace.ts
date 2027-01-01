@@ -1,5 +1,5 @@
-import { strFromU8, unzipSync } from 'fflate'
-import { clamp, type Action, type Recording } from './model.js'
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { clamp, settings, type Settings, type Action, type Recording } from './model.js'
 
 const MB = 1024 * 1024
 export const maxBytes = 128 * MB
@@ -61,7 +61,7 @@ function readEvents(bytes: Uint8Array): Page[] {
   }))
 }
 
-export function parseTrace(bytes: Uint8Array): Recording {
+export function parseTrace(bytes: Uint8Array): Recording & { config?: Settings } {
   if (bytes.length > maxBytes) throw new Error('Trace is larger than 128 MiB')
   let expanded = 0,
     count = 0
@@ -69,6 +69,7 @@ export function parseTrace(bytes: Uint8Array): Recording {
   try {
     files = unzipSync(bytes, {
       filter: (f) => {
+        if (f.name === 'take.json' && f.originalSize < 4096) return true
         const trace = /^[\w.-]+\.trace$/.test(f.name) && f.name !== 'test.trace'
         if (!trace && !picture.test(f.name)) return false
         expanded += f.originalSize
@@ -100,8 +101,12 @@ export function parseTrace(bytes: Uint8Array): Recording {
     images.set(key, data)
   }
   // Skip initial blank frames and early low-detail placeholders on page load.
-  const firstInput = Math.min(...inputs.map((i) => i.at), Infinity)
+  const config = files['take.json']
+    ? settings(JSON.parse(strFromU8(files['take.json'])))
+    : undefined
+  const firstInput = inputs.reduce((at, i) => Math.min(at, i.at), Infinity)
   while (
+    !config &&
     shots.length > 1 &&
     shots[1].at <= firstInput &&
     (files[shots[0].key].length < 5000 || shots[1].at - shots[0].at < 650) &&
@@ -123,5 +128,43 @@ export function parseTrace(bytes: Uint8Array): Recording {
   actions.sort((a, b) => a.at - b.at)
   const duration = Math.max(frames.at(-1)!.at, actions.at(-1)?.at ?? 0) + 650
   if (duration > 86400000) throw new Error('Invalid trace duration')
-  return { frames, actions, images, width, height, duration }
+  return { frames, actions, images, width, height, duration, config }
+}
+
+// A portable project contains all original screen frames (even outside a trim),
+// pointer geometry and edit settings. It never embeds the input archive.
+export function saveProject(source: Recording, config: Settings) {
+  const { width, height } = source
+  const files: Record<string, Uint8Array> = {
+    'take.json': strToU8(JSON.stringify(settings(config))),
+  }
+  const events: string[] = []
+  const keys = new Map<string, string>()
+  for (const { key, at } of source.frames) {
+    if (!keys.has(key)) {
+      const file = 'screencast/' + keys.size + '.jpeg'
+      keys.set(key, file)
+      files[file] = source.images.get(key)!
+    }
+    events.push(
+      JSON.stringify({
+        type: 'screencast-frame',
+        pageId: 'clip',
+        timestamp: at,
+        file: keys.get(key),
+        width,
+        height,
+      }),
+    )
+  }
+  for (const [callId, { at, x, y, kind }] of source.actions.entries()) {
+    events.push(
+      JSON.stringify({ type: 'before', method: kind, startTime: at, callId }),
+      JSON.stringify({ type: 'input', callId, point: { x: x * width, y: y * height } }),
+    )
+  }
+  files['clip.trace'] = strToU8(events.join('\n'))
+  const zip = zipSync(files, { level: 0 })
+  if (zip.length > maxBytes) throw new Error('Project exceeds the 128 MiB import limit')
+  return zip
 }

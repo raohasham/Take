@@ -55,7 +55,7 @@ export function Import({
       <button className="drop" onClick={open}>
         <UploadCloud size={30} />
         <b>Choose a trace or drop it here</b>
-        <span>Playwright trace.zip · Up to 128 MiB</span>
+        <span>Playwright or Take ZIP · Up to 128 MiB</span>
       </button>
       <p>
         Run this in your Playwright project. Find the ZIP inside <code>test-results/</code>.

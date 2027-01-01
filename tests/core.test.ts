@@ -77,3 +77,18 @@ test('rejects corrupt and screenshot-free archives', () => {
   assert.throws(() => parseTrace(new Uint8Array([4])), /ZIP/)
   assert.throws(() => parseTrace(zipSync({})), /No screenshots/)
 })
+
+test('portable projects round-trip original frames and edits, excluding unrelated resources', async () => {
+  const { saveProject } = await import('../src/trace.ts')
+  const before = sample()
+  const config = settings({ theme: 'tide', speed: 1.75, start: 0.1, chrome: false })
+  const bytes = saveProject(before, config)
+  const reopened = parseTrace(bytes)
+  assert.deepEqual(reopened.config, config)
+  assert.deepEqual(reopened.actions, before.actions)
+  assert.deepEqual(
+    reopened.frames.map((f) => f.at),
+    before.frames.map((f) => f.at),
+  )
+  assert.equal(Buffer.from(bytes).includes('PRIVATE'), false)
+})

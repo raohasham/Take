@@ -16,12 +16,13 @@ import {
   PenLine,
   RotateCcw,
   FileDown,
+  FileArchive,
   X,
 } from 'lucide-react'
 import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/400.css'
 import './style.css'
-import { parseTrace, maxBytes } from '../src/trace'
+import { parseTrace, maxBytes, saveProject } from '../src/trace'
 import { clamp, defaults, dimensions, settings, timeline, type Settings } from '../src/model'
 import { download, Frames, renderer } from './video'
 import { Inspector, timecode, Select } from './Inspector'
@@ -117,12 +118,12 @@ function App() {
       }
       setProject({
         frames,
-        name: file?.name.replace(/\.zip$/i, '') || 'Dolomites trip',
+        name: file?.name.replace(/(?:\.take)?\.zip$/i, '') || 'Dolomites trip',
         example: !file,
       })
-      setHistory(fresh)
+      setHistory({ ...fresh, config: src.config ?? defaults })
       last.current.key = ''
-      setTime(file ? 0 : 960)
+      setTime(file ? 0 : 840)
       setExpanded(false)
     } catch (e) {
       if (id === request.current) fail(e)
@@ -259,6 +260,23 @@ function App() {
                   <button onClick={() => open('rename')}>
                     <PenLine />
                     Rename project
+                  </button>
+                  <button
+                    onClick={() => {
+                      try {
+                        const zip = saveProject(project.frames.source, config)
+                        download(
+                          new Blob([zip], { type: 'application/zip' }),
+                          project.name + '.take.zip',
+                        )
+                      } catch (e) {
+                        fail(e)
+                      }
+                      setMenu(false)
+                    }}
+                  >
+                    <FileArchive />
+                    Save project
                   </button>
                   <button
                     onClick={() => {
