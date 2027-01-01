@@ -1,66 +1,77 @@
 # Take
 
-**Turn a Playwright test into a product video.** Record a workflow once, choose a style, then rebuild your MP4 or GIF whenever your UI changes.
+**Turn a Playwright flow into a product video.** Record a real browser interaction, edit its camera moves and captions, then run the same script again when your UI changes.
 
-![Take Studio editing a Playwright walkthrough with four automatic zooms](docs/studio.png)
+[Watch the showcase](https://raw.githubusercontent.com/raohasham/Take/main/docs/Take.mp4) · [Example scripts](examples) · [CLI reference](docs/guide.md#command-line) · [Contributing](CONTRIBUTING.md)
 
-[Watch the result](#see-the-output) · [CLI options](docs/guide.md#command-line) · [Full-resolution capture](docs/guide.md#full-resolution-capture) · [Local verification](docs/guide.md#local-verification)
+![Take Studio with a headphone storefront, five editable shots and the frame controls](docs/studio.png)
 
-## Record your first video
+## Try it in two commands
 
-In a project with `@playwright/test` and a working browser, install Take from GitHub. Use Node.js 22.14+ and FFmpeg with `libx264`. Replace the test path with your own.
+Use Node.js 22.14 or later and npm. The package installs directly from GitHub.
 
 ```sh
 npm install -D github:raohasham/Take
-npx take record tests/checkout.spec.ts --format both
-```
-
-Take runs your test, follows the pointer, highlights clicks, shortens long waits and writes an MP4 and a looping GIF to `takes/`. Multiple tests get separate files. If the test run fails, Take stops before rendering.
-
-## Try the editor
-
-```sh
 npx take studio
 ```
 
-Open [localhost:3000](http://127.0.0.1:3000) in a current desktop Chrome or Edge. The editor starts with an [example trip](examples/trip.spec.ts). Press **Space** to play, select a purple block to jump to a zoom, or try a different background. Studio processes the trace and encodes the video in your browser. It works without FFmpeg.
+Open [localhost:3000](http://127.0.0.1:3000) in Chrome or Edge. Press **Space** to play. Click a purple shot on the timeline, type a caption, then choose **Export**. Studio runs locally and includes three editable projects. You can try them without installing a browser driver or FFmpeg.
 
-To edit your own test, generate a project ZIP and drop it into Studio. You can also open an existing Playwright `trace.zip` with screenshots.
+| [Forma · Storefront](examples/forma.mjs)                                          | [Orbit · Analytics](examples/metrics.mjs)                                           | [Roam · Travel](examples/roam.mjs)                                           |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| [![Orange wireless headphones](studio/public/forma.jpg)](studio/public/forma.zip) | [![Revenue comparison chart](studio/public/metrics.jpg)](studio/public/metrics.zip) | [![The Dolomites at sunset](studio/public/roam.jpg)](studio/public/roam.zip) |
+| Change finishes and add to bag                                                    | Compare revenue and inspect a peak                                                  | Choose a day and save an itinerary                                           |
+
+## Make your own walkthrough
+
+### Capture a new flow
+
+For smooth transitions and small text, use full-resolution capture. This records the bundled storefront offline with Playwright 1.66 or later.
 
 ```sh
-npx take record tests/checkout.spec.ts --format project
+npm install -D @playwright/test
+npx playwright install chromium
+npx take capture node_modules/@raohasham/take/examples/forma.mjs -o takes/intro.zip
 ```
 
-- **Save project** in the title menu keeps your footage and edits together.
-- **Save settings** gives you a small JSON file to reuse on other recordings.
-- **Export** downloads the finished video or GIF.
+Drop `takes/intro.zip` into Studio. To record your app, point the same command at [your own script](docs/guide.md#full-resolution-capture). Use the optional `setup` function to load your page and wait for fonts or data before recording starts.
 
-## See the output
+### Use a test you already have
 
-![A Playwright test opens a Dolomites itinerary, inspects the second day and saves the trip](docs/take.gif)
+```sh
+npx take record tests/checkout.spec.ts --grep "guest checkout" -o takes/checkout.zip
+```
 
-The example uses [full-resolution capture](scripts/sample.mjs). To render it from the repository without a browser, run the following with FFmpeg installed.
+Take runs the selected tests with your Playwright configuration. Each passing run produces one project per matching trace. Standard Playwright traces use sampled screenshots and can miss fast animations. If you already have a `trace.zip` with screenshots, open it directly in Studio or use `take render`.
+
+### Export and repeat
+
+Studio exports MP4, WebM, GIF and PNG in the browser. The CLI uses FFmpeg for video and GIF. Run `inspect` to find shot numbers, then style the result from your terminal.
+
+```sh
+npx take inspect takes/intro.zip
+npx take render takes/intro.zip --size 1920 --quality high \
+  --camera smart --shot-zoom 1=1.32 --caption "1=Choose a finish" -o takes/intro.mp4
+npx take render takes/intro.zip --at 1 --size 1280 -o takes/cover.png
+```
+
+Save a **project** from the Studio title menu to keep the frames and edits together. Save **settings** as JSON to apply the same edit to a new recording with `--config`.
+
+## See a full export
+
+![A Playwright script selects three headphone finishes, opens the shopping bag and returns to the storefront](docs/take.gif)
+
+Rebuild this GIF from the checked-in recording with Node.js and FFmpeg.
 
 ```sh
 git clone https://github.com/raohasham/Take.git
 cd Take
 npm ci
-node dist/cli.js render studio/public/roam.zip -o takes/trip.mp4
+node dist/cli.js render studio/public/forma.zip --size 800 --fps 15 -o takes/forma.gif
 ```
 
-## Keep recordings current
+## Before sharing
 
-Save the style from Studio as `take.json`, then reuse it on each local render.
+Use test data. Playwright traces can contain credentials, source files and network traffic. Take project ZIPs keep every original screen frame, including trimmed material. Review the final export before posting. Take currently handles one fixed-size page and produces silent clips.
 
-```sh
-npx take record tests/checkout.spec.ts -g "guest checkout" --config take.json -o takes/guest.mp4
-npx take render test-results/checkout/trace.zip --theme tide --size 640 -o takes/guest.gif
-```
-
-### Before sharing
-
-Record with sample data. Playwright traces may contain credentials, network traffic and source files. Take project ZIPs keep the screen frames and pointer positions, including frames outside the trim. Review the final video before sharing it.
-
-Take focuses on a single, fixed-size browser page. Standard traces contain sampled screenshots, so very fast transitions can be missing. For sharper source frames see [the capture API](docs/guide.md#full-resolution-capture). Exports are silent.
-
-[Usage and troubleshooting](docs/guide.md) · [Development](CONTRIBUTING.md) · [Issues](https://github.com/raohasham/Take/issues)
+[All flags and presets](docs/guide.md) · [Capture API](docs/guide.md#full-resolution-capture) · [Local verification](docs/guide.md#local-verification) · [Issues](https://github.com/raohasham/Take/issues)
