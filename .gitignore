@@ -8,3 +8,4 @@ playwright-report/
 *.tgz
 .env*
 .DS_Store
+!studio/public/roam.zip

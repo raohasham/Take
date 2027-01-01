@@ -99,12 +99,12 @@ export function parseTrace(bytes: Uint8Array): Recording {
       throw new Error('Missing or invalid JPEG in trace')
     images.set(key, data)
   }
-  // Ignore the small solid white about:blank frame emitted on page creation.
+  // Skip initial blank frames and early low-detail placeholders on page load.
   const firstInput = Math.min(...inputs.map((i) => i.at), Infinity)
   while (
     shots.length > 1 &&
     shots[1].at <= firstInput &&
-    files[shots[0].key].length < 5000 &&
+    (files[shots[0].key].length < 5000 || shots[1].at - shots[0].at < 650) &&
     files[shots[1].key].length > files[shots[0].key].length * 1.4
   )
     shots.shift()

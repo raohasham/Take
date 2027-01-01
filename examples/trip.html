@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Roam · The Dolomites</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: white;
+        background: #273338;
+        font:
+          17px Arial,
+          sans-serif;
+        overflow: hidden;
+      }
+      main {
+        height: 100vh;
+        padding: 34px 54px 57px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        background:
+          linear-gradient(#06132050, transparent 37%, #020d187d),
+          url(./dolomites.png) center / cover;
+      }
+      header,
+      footer,
+      button,
+      nav,
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      header,
+      footer {
+        justify-content: space-between;
+      }
+      .brand {
+        font-weight: bold;
+        font-size: 31px;
+        letter-spacing: -1.6px;
+      }
+      nav {
+        gap: 36px;
+        font-weight: 500;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+        border: none;
+        color: inherit;
+        background: transparent;
+      }
+      header button:last-child {
+        border: 1px solid #fff9;
+        padding: 12px 20px;
+        border-radius: 30px;
+      }
+      svg {
+        height: 21px;
+        width: 21px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+      }
+      .brand svg {
+        height: 32px;
+        width: 42px;
+        stroke-width: 3;
+        stroke-linejoin: round;
+      }
+      h1 {
+        font:
+          normal 86px/1 Georgia,
+          serif;
+        letter-spacing: -4px;
+        margin: 13px 0 27px -4px;
+      }
+      small {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        text-transform: uppercase;
+        font-size: 14px;
+        font-weight: bold;
+        letter-spacing: 3.4px;
+      }
+      .primary {
+        padding: 17px 25px;
+        gap: 26px;
+        background: white;
+        color: #1b2326;
+        font-weight: 600;
+        border-radius: 40px;
+      }
+      footer {
+        align-items: flex-end;
+      }
+      .summary {
+        display: flex;
+        gap: 15px;
+        align-items: center;
+        font-size: 16px;
+      }
+      .summary span {
+        width: 4px;
+        height: 4px;
+        background: white;
+        border-radius: 50%;
+      }
+      aside {
+        display: none;
+        background: #fffdf8;
+        color: #1c292b;
+        border-radius: 19px;
+        padding: 32px;
+        position: absolute;
+        right: 46px;
+        top: 113px;
+        width: 410px;
+        box-shadow: 0 20px 65px #0003;
+      }
+      aside.open {
+        display: block;
+      }
+      h2 {
+        font:
+          38px Georgia,
+          serif;
+        letter-spacing: -1px;
+        margin: 14px 0;
+      }
+      aside button {
+        width: 100%;
+        padding: 12px 0;
+        justify-content: space-between;
+        border-bottom: 1px solid #ddd;
+      }
+      aside .primary {
+        background: #162722;
+        color: white;
+        margin-top: 22px;
+        justify-content: center;
+      }
+      aside .close {
+        border: none;
+        width: auto;
+        position: absolute;
+        right: 20px;
+        top: 12px;
+        font-size: 24px;
+      }
+      p {
+        line-height: 1.4;
+        font-size: 16px;
+        color: #57605d;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">
+          <svg viewBox="0 0 44 30"><path d="M2 26 16 4l5 8-9 14ZM20 26 31 8l11 18Z" /></svg>Roam
+        </div>
+        <nav>
+          <button onclick="showTrip()">Destinations</button
+          ><button onclick="showTrip()">Itinerary</button
+          ><button onclick="toggleSaved()">
+            <svg viewBox="0 0 24 24"><path d="M5 3h14v18l-7-5-7 5Z" /></svg
+            ><span id="save">Save trip</span>
+          </button>
+        </nav>
+      </header>
+      <footer>
+        <div>
+          <small
+            ><svg viewBox="0 0 24 24">
+              <path d="M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13Z" />
+              <circle cx="12" cy="9" r="3" /></svg
+            >Northern Italy</small
+          >
+          <h1>The Dolomites</h1>
+          <button class="primary" onclick="showTrip()">
+            Explore trip <svg viewBox="0 0 24 24"><path d="M2 12h19m-8-8 8 8-8 8" /></svg>
+          </button>
+        </div>
+        <div class="summary">3 days <span></span> 24 km <span></span> Moderate</div>
+      </footer>
+    </main>
+    <aside>
+      <button class="close" aria-label="Close" onclick="panel.classList.remove('open')">×</button>
+      <small>3 days in Italy</small>
+      <h2>Your itinerary</h2>
+      <button onclick="details(0)">Day 1 · Lago di Braies <b>+</b></button>
+      <button onclick="details(1)">Day 2 · Tre Cime <b>+</b></button>
+      <button onclick="details(2)">Day 3 · Seceda <b>+</b></button>
+      <p></p>
+      <button class="primary" id="add" onclick="toggleSaved()">Save itinerary</button>
+    </aside>
+    <script>
+      const panel = document.querySelector('aside')
+      function showTrip() {
+        panel.classList.add('open')
+      }
+      function details(day) {
+        panel.querySelector('p').textContent = [
+          'Begin with a lakeside walk beneath the limestone peaks. 4 km · 2 hours',
+          'Follow the loop around the three peaks and stop at Rifugio Locatelli for lunch. 10 km · 5 hours',
+          'Walk along the ridgeline for panoramic views of the valley below. 10 km · 4 hours',
+        ][day]
+      }
+      let saved = false
+      function toggleSaved() {
+        saved = !saved
+        document.getElementById('save').textContent = saved ? 'Saved' : 'Save trip'
+        document.getElementById('add').textContent = saved ? '✓ Itinerary saved' : 'Save itinerary'
+      }
+    </script>
+  </body>
+</html>
