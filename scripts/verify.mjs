@@ -24,14 +24,46 @@ run(
   '-o',
   out + '/trip',
 )
-for (const ext of ['mp4', 'gif']) {
+run(
+  process.execPath,
+  'dist/cli.js',
+  'capture',
+  'examples/metrics.mjs',
+  '--capture-fps',
+  '24',
+  '--jpeg-quality',
+  '88',
+  '--caption',
+  '1=Quarterly revenue',
+  '--at',
+  '2.4',
+  '-o',
+  out + '/chart.png',
+)
+run(
+  process.execPath,
+  'dist/cli.js',
+  'render',
+  'studio/public/forma.zip',
+  '--size',
+  '640',
+  '--fps',
+  '12',
+  '--quality',
+  'compact',
+  '--end',
+  '0.25',
+  '-o',
+  out + '/store.webm',
+)
+for (const file of ['trip.mp4', 'trip.gif', 'chart.png', 'store.webm']) {
   run(
     process.env.FFMPEG_PATH || 'ffmpeg',
     '-v',
     'error',
     '-xerror',
     '-i',
-    out + '/trip.' + ext,
+    out + '/' + file,
     '-f',
     'null',
     '-',
