@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { X, Download, UploadCloud, FileArchive, Film, Check } from 'lucide-react'
-import { dimensions, type Settings, type Timeline } from '../src/model'
-import { download, encode, type Frames } from './video'
-import { Select } from './Inspector'
+import { choices, dimensions, type Settings, type Timeline } from '../src/model'
+import { download, encode, snapshot, type Frames } from './video'
+import { Select, timecode } from './Inspector'
 
 export function Dialog({
   title,
@@ -67,7 +67,7 @@ export function Import({
       </p>
       <button className="secondary wide" onClick={sample}>
         <Film size={16} />
-        Open the example
+        Browse examples
       </button>
     </Dialog>
   )
@@ -94,6 +94,7 @@ export function Help({ close }: { close: () => void }) {
 }
 
 export function Export({
+  time,
   close,
   name,
   frames,
@@ -104,9 +105,11 @@ export function Export({
   name: string
   frames: Frames
   config: Settings
+  time: number
   track: Timeline
 }) {
-  const [format, setFormat] = useState<'mp4' | 'gif'>('mp4')
+  const [format, setFormat] = useState<'mp4' | 'webm' | 'gif' | 'png'>('mp4')
+  const [quality, setQuality] = useState(config.quality)
   const [size, setSize] = useState(1280)
   const [fps, setFps] = useState(30)
   const [progress, setProgress] = useState<number | null>(null)
@@ -121,16 +124,19 @@ export function Export({
     setError('')
     setProgress(0)
     try {
-      const data = await encode(
-        frames,
-        track,
-        config,
-        format,
-        size,
-        fps,
-        setProgress,
-        controller.signal,
-      )
+      const data =
+        format === 'png'
+          ? await snapshot(frames, track, config, size, time)
+          : await encode(
+              frames,
+              track,
+              { ...config, quality },
+              format,
+              size,
+              fps,
+              setProgress,
+              controller.signal,
+            )
       if (!controller.signal.aborted) {
         setFile(data)
         download(data, name + '.' + format)
@@ -175,7 +181,7 @@ export function Export({
       ) : (
         <>
           <div className="formats">
-            {(['mp4', 'gif'] as const).map((v) => (
+            {(['mp4', 'webm', 'gif', 'png'] as const).map((v) => (
               <button
                 key={v}
                 aria-pressed={format === v}
@@ -186,7 +192,7 @@ export function Export({
                   setError('')
                 }}
               >
-                {v.toUpperCase()}
+                {v === 'webm' ? 'WebM' : v.toUpperCase()}
               </button>
             ))}
           </div>
@@ -199,23 +205,40 @@ export function Export({
               onChange={(v) => setSize(parseInt(v))}
             />
           </div>
-          <div className="row">
-            Frame rate
-            <Select
-              label="Frame rate"
-              value={fps + ' fps'}
-              items={(gif ? [10, 12, 15] : [24, 30, 60]).map((n) => n + ' fps')}
-              onChange={(v) => setFps(parseInt(v))}
-            />
-          </div>
+          {format !== 'png' && (
+            <div className="row">
+              Frame rate
+              <Select
+                label="Frame rate"
+                value={fps + ' fps'}
+                items={(gif ? [10, 12, 15] : [24, 30, 60]).map((n) => n + ' fps')}
+                onChange={(v) => setFps(parseInt(v))}
+              />
+            </div>
+          )}
+          {(format === 'mp4' || format === 'webm') && (
+            <div className="row">
+              Quality
+              <Select
+                label="Quality"
+                items={[...choices.quality]}
+                value={quality}
+                onChange={(v) => setQuality(v as Settings['quality'])}
+              />
+            </div>
+          )}
           <p>
-            {width} × {height} · {(track.duration / 1000).toFixed(1)}s ·{' '}
-            {gif ? 'Looping GIF' : 'H.264 video'}
+            {width} × {height} ·{' '}
+            {format === 'png'
+              ? 'Current frame at ' + timecode(time)
+              : (track.duration / 1000).toFixed(1) +
+                's · ' +
+                (gif ? 'Looping GIF' : format === 'webm' ? 'VP9 video' : 'H.264 video')}
           </p>
           {error && <p role="alert">{error}</p>}
           <button className="primary wide" onClick={run}>
             <Download size={16} />
-            Export {format.toUpperCase()}
+            Export {format === 'webm' ? 'WebM' : format.toUpperCase()}
           </button>
         </>
       )}

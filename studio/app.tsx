@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
+  LayoutGrid,
   Upload,
   Download,
   Undo2,
@@ -27,13 +28,16 @@ import { maxBytes, saveProject } from '../src/trace'
 import { clamp, defaults, dimensions, settings, timeline, type Settings } from '../src/model'
 import { download, Frames, renderer } from './video'
 import { Inspector, timecode, Select } from './Inspector'
+import { Examples, examples } from './Examples'
 import { Timeline } from './Timeline'
 import { Help, Import, Export, Dialog } from './Dialogs'
 
-type Project = { frames: Frames; name: string; example: boolean }
-type Modal = 'import' | 'export' | 'help' | 'rename'
+type Project = { frames: Frames; name: string }
+type Modal = 'examples' | 'import' | 'export' | 'help' | 'rename'
 const fresh = { past: [] as Settings[], config: defaults, future: [] as Settings[] }
 function App() {
+  const [tab, setTab] = useState('Style')
+  const [shot, setShot] = useState(0)
   const [project, setProject] = useState<Project>()
   const [modal, setModal] = useState<Modal>()
   const [error, setError] = useState('')
@@ -56,15 +60,15 @@ function App() {
   const size = frames ? dimensions(frames.source, config, 1280) : { width: 1280, height: 720 }
   const request = useRef<AbortController | null>(null)
   const [opening, setOpening] = useState(false)
-  function update(patch: Partial<Settings>) {
+  function update(patch: Partial<Settings>, group?: string) {
     const next = settings({ ...config, ...patch })
     if (JSON.stringify(next) === JSON.stringify(config)) return
-    const key = Object.keys(patch).join()
+    const key = group ?? Object.keys(patch).join()
     const now = performance.now()
     const merge =
       key === last.current.key &&
       now - last.current.at < 400 &&
-      typeof Object.values(patch)[0] === 'number'
+      (group !== undefined || typeof Object.values(patch)[0] === 'number')
     last.current = { key, at: now }
     setHistory({ past: merge ? past : [...past.slice(-79), config], config: next, future: [] })
   }
@@ -81,6 +85,14 @@ function App() {
   function seek(t: number) {
     setPlaying(false)
     setTime(clamp(t, 0, duration))
+  }
+  function selectShot(i: number) {
+    const action = track?.actions[i]
+    if (!action) return
+    setShot(i)
+    setTab('Motion')
+    const until = track.actions[i + 1]?.at ?? duration
+    seek(action.at + Math.min(260, (until - action.at) / 2))
   }
   function toggle() {
     if (time >= duration) setTime(0)
@@ -103,7 +115,7 @@ function App() {
     setModal(undefined)
   }
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : 'Could not open the file')
-  async function load(file?: File) {
+  async function load(file?: File, example = examples[0]) {
     request.current?.abort()
     const controller = new AbortController()
     request.current = controller
@@ -114,7 +126,10 @@ function App() {
     setError('')
     try {
       if (file && file.size > maxBytes) throw new Error('Trace is larger than 128 MiB')
-      const bytes = await (file ?? (await fetch('./roam.zip', { signal }))).arrayBuffer()
+      const input = file ?? (await fetch('./' + example.id + '.zip', { signal }))
+      if (input instanceof Response && !input.ok)
+        throw new Error('Could not open this example. Please try again.')
+      const bytes = await input.arrayBuffer()
       const src = await openArchive(bytes, signal)
       const frames = new Frames(src)
       try {
@@ -129,12 +144,13 @@ function App() {
       }
       setProject({
         frames,
-        name: file?.name.replace(/(?:\.take)?\.zip$/i, '') || 'Dolomites trip',
-        example: !file,
+        name: file?.name.replace(/(?:\.take)?\.zip$/i, '') || example.name,
       })
       setHistory({ ...fresh, config: src.config ?? defaults })
       last.current.key = ''
-      setTime(file ? 0 : 840)
+      setTime(file ? 0 : 580)
+      setTab('Style')
+      setShot(0)
       setExpanded(false)
     } catch (e) {
       if (!signal.aborted) fail(e)
@@ -305,7 +321,7 @@ function App() {
                   </button>
                   <button
                     onClick={() => {
-                      update(defaults)
+                      update(project.frames.source.config ?? defaults)
                       setMenu(false)
                     }}
                   >
@@ -338,7 +354,21 @@ function App() {
               <Redo2 size={18} />
             </button>
           </div>
-          <button className="secondary" aria-label="Import trace" onClick={() => open('import')}>
+          <button
+            className="secondary"
+            aria-label="Examples"
+            title="Example projects"
+            onClick={() => open('examples')}
+          >
+            <LayoutGrid size={16} />
+            <span>Examples</span>
+          </button>
+          <button
+            className="secondary"
+            title="Import trace"
+            aria-label="Import trace"
+            onClick={() => open('import')}
+          >
             <Upload size={16} />
             <span>Import trace</span>
           </button>
@@ -424,9 +454,22 @@ function App() {
                 </div>
               </div>
             </div>
-            <Timeline track={track} frames={frames} time={time} seek={seek} zoom={config.zoom} />
+            <Timeline
+              track={track}
+              frames={frames}
+              time={time}
+              seek={seek}
+              config={config}
+              selected={tab === 'Motion' ? shot : -1}
+              select={selectShot}
+            />
           </main>
           <Inspector
+            tab={tab}
+            setTab={setTab}
+            actions={track.actions}
+            shot={shot}
+            selectShot={selectShot}
             config={config}
             update={update}
             help={() => open('help')}
@@ -436,6 +479,7 @@ function App() {
           />
           {modal === 'export' && (
             <Export
+              time={time}
               name={project.name}
               config={config}
               frames={frames}
@@ -478,7 +522,10 @@ function App() {
           )}
         </div>
       )}
-      {modal === 'import' && <Import close={close} open={choose} sample={() => load()} />}
+      {modal === 'import' && <Import close={close} open={choose} sample={() => open('examples')} />}
+      {modal === 'examples' && (
+        <Examples close={close} load={(example) => load(undefined, example)} />
+      )}
       {modal === 'help' && <Help close={close} />}
       {opening && project && (
         <div className="toast" role="status">

@@ -8,6 +8,7 @@ const types: Record<string, string> = {
   '.woff2': 'font/woff2',
   '.zip': 'application/zip',
   '.svg': 'image/svg+xml',
+  '.jpg': 'image/jpeg',
   '.txt': 'text/plain; charset=utf-8',
 }
 export function studio(port: number, host: string) {

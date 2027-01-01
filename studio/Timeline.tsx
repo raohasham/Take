@@ -1,5 +1,5 @@
 import { Monitor, ZoomIn, Clapperboard } from 'lucide-react'
-import { indexAt, clamp, type Timeline as Track } from '../src/model'
+import { indexAt, clamp, type Settings, type Timeline as Track } from '../src/model'
 import { type Frames } from './video'
 import { timecode } from './Inspector'
 import type { PointerEvent } from 'react'
@@ -9,13 +9,17 @@ export function Timeline({
   track,
   time,
   seek,
-  zoom,
+  config,
+  selected,
+  select,
 }: {
   frames: Frames
   track: Track
   time: number
   seek: (t: number) => void
-  zoom: number
+  config: Settings
+  selected: number
+  select: (index: number) => void
 }) {
   const { duration, actions } = track
   const inc =
@@ -41,7 +45,7 @@ export function Timeline({
         </div>
         <div>
           <ZoomIn size={16} />
-          Zoom
+          Shots
         </div>
       </div>
       <div
@@ -79,32 +83,32 @@ export function Timeline({
           })}
         </div>
         <div className="zooms">
-          {zoom > 1 &&
-            actions
-              .filter((a) => a.at >= 0 && a.at <= duration)
-              .map(({ at }, i, visible) => {
-                const start = Math.max(0, at - 640, (at + (visible[i - 1]?.at ?? -Infinity)) / 2)
-                const end = Math.min(
-                  duration,
-                  at + 790,
-                  (at + (visible[i + 1]?.at ?? Infinity)) / 2,
-                )
-                return (
-                  <button
-                    key={i}
-                    title={'Zoom at ' + timecode(at)}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() => seek(at)}
-                    style={{
-                      left: (100 * start) / duration + '%',
-                      width: 'calc(' + (100 * (end - start)) / duration + '% - 4px)',
-                    }}
-                  >
-                    <ZoomIn size={14} />
-                    {zoom}×
-                  </button>
-                )
-              })}
+          {actions
+            .map((action, index) => ({ ...action, index }))
+            .filter((a) => a.at >= config.leadIn * 1000 && a.at <= duration - config.leadOut * 1000)
+            .map(({ at, index }, i, visible) => {
+              const edit = config.edits[index]
+              const zoom = config.zoom === 1 ? 1 : (edit?.zoom ?? config.zoom)
+              const start = Math.max(0, at - 640, (at + (visible[i - 1]?.at ?? -Infinity)) / 2)
+              const end = Math.min(duration, at + 790, (at + (visible[i + 1]?.at ?? Infinity)) / 2)
+              return (
+                <button
+                  key={index}
+                  aria-label={'Edit shot ' + (index + 1)}
+                  aria-pressed={selected === index}
+                  title={edit?.caption || 'Edit shot ' + (index + 1) + ' at ' + timecode(at)}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => select(index)}
+                  style={{
+                    left: (100 * start) / duration + '%',
+                    width: 'calc(' + (100 * (end - start)) / duration + '% - 4px)',
+                  }}
+                >
+                  <ZoomIn size={14} />
+                  <span>{edit?.caption || zoom + '×'}</span>
+                </button>
+              )
+            })}
         </div>
         <div className="head" style={{ left: clamp(time / duration) * 100 + '%' }} />
         <input

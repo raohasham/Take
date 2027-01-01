@@ -4,7 +4,7 @@ import { paint, backdrop } from '../src/paint'
 export class Frames {
   private urls = new Map<string, string>()
   private loaded = new Map<string, Promise<HTMLImageElement>>()
-  constructor(readonly source: Recording) {}
+  constructor(readonly source: Recording & { config?: Settings }) {}
   url(key: string) {
     if (!this.urls.has(key)) {
       const bytes = this.source.images.get(key)!
@@ -65,11 +65,29 @@ export function download(data: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60000)
 }
 
+export async function snapshot(
+  frames: Frames,
+  track: Timeline,
+  config: Settings,
+  size: number,
+  time: number,
+) {
+  const { width, height } = dimensions(frames.source, config, size)
+  const screen = canvas(width, height)
+  await renderer(screen, frames, track, config)(time)
+  return new Promise<Blob>((resolve, reject) =>
+    screen.toBlob(
+      (file) => (file ? resolve(file) : reject(new Error('Could not create PNG.'))),
+      'image/png',
+    ),
+  )
+}
+
 export async function encode(
   frames: Frames,
   track: Timeline,
   config: Settings,
-  format: 'mp4' | 'gif',
+  format: 'mp4' | 'webm' | 'gif',
   size: number,
   fps: number,
   progress: (n: number) => void,
@@ -104,23 +122,35 @@ export async function encode(
     gif.finish()
     return new Blob([gif.bytes()], { type: 'image/gif' })
   }
-  const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, canEncodeVideo } =
+  const { Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, CanvasSource, canEncodeVideo } =
     await import('mediabunny')
-  if (!(await canEncodeVideo('avc', { width, height })))
+  const webm = format === 'webm'
+  const codec = webm ? 'vp9' : 'avc'
+  const bitrate = Math.round(
+    Math.max(
+      800000,
+      (width * height * { compact: 3, balanced: 6, high: 10 }[config.quality] * fps) / 30,
+    ),
+  )
+  if (!(await canEncodeVideo(codec, { width, height, bitrate })))
     throw new Error(
-      'H.264 encoding is unavailable. Try Chrome or Edge on localhost or HTTPS, export a GIF, or use the CLI.',
+      (webm ? 'VP9' : 'H.264') +
+        ' encoding is unavailable. Try Chrome or Edge on localhost or HTTPS, export a GIF, or use the CLI.',
     )
-  const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() })
+  const output = new Output({
+    format: webm ? new WebMOutputFormat() : new Mp4OutputFormat(),
+    target: new BufferTarget(),
+  })
   const video = new CanvasSource(screen, {
-    codec: 'avc',
-    bitrate: Math.max(2500000, width * height * 6),
+    codec,
+    bitrate,
   })
   output.addVideoTrack(video, { frameRate: fps })
   await output.start()
   try {
     await loop((i) => video.add(i / fps, 1 / fps))
     await output.finalize()
-    return new Blob([output.target.buffer!], { type: 'video/mp4' })
+    return new Blob([output.target.buffer!], { type: 'video/' + format })
   } catch (error) {
     await output.cancel()
     throw error

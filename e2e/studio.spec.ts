@@ -22,20 +22,20 @@ test('seeks, plays, pauses, edits, restores history, round-trips CLI settings', 
   await btn('Pause').click()
   await btn('moss background').click()
   await btn('Undo').click()
-  await expect(btn('dusk background')).toHaveAttribute('aria-pressed', 'true')
+  await expect(btn('sand background')).toHaveAttribute('aria-pressed', 'true')
   await btn('Redo').click()
   await page.getByLabel('Aspect ratio').selectOption('1:1')
   await expect(preview).toHaveAttribute('height', '1280')
   await btn('Motion').click()
   await page.getByRole('switch', { name: 'Auto zoom' }).click()
-  await expect(page.locator('.zooms button')).toHaveCount(0)
+  await expect(page.locator('.zooms button')).toHaveText(Array(5).fill('1×'))
   await btn('Timing').click()
   await page.getByRole('slider', { name: /Start/ }).press('ArrowRight')
   const pending = page.waitForEvent('download')
   await btn('Save JSON').click()
   const config = settings(JSON.parse(await readFile(await (await pending).path(), 'utf8')))
   expect(config).toMatchObject({ theme: 'moss', zoom: 1, aspect: '1:1', start: 0.001 })
-  await btn('Dolomites trip').click()
+  await btn('Forma headphones').click()
   await btn('Reset edits').click()
   await page.locator('input[accept=".json"]').setInputFiles(await (await pending).path())
   await expect(preview).toHaveAttribute('height', '1280')
@@ -59,7 +59,7 @@ test('opens a local trace, rejects invalid input and never posts the file', asyn
   await expect(page.locator('canvas')).toBeVisible()
   expect(sent.filter((url) => !url.startsWith('blob:'))).toEqual([])
 })
-for (const format of ['GIF', 'MP4']) {
+for (const format of ['GIF', 'MP4', 'WebM', 'PNG'] as const) {
   test('exports a decodable ' + format, async ({ page }, info) => {
     await page.getByRole('button', { name: 'Export video' }).click()
     await page.getByRole('button', { name: format, exact: true }).click()
@@ -87,14 +87,19 @@ for (const format of ['GIF', 'MP4']) {
     await page.getByRole('button', { name: 'Export ' + format }).click()
     const file = info.outputPath('studio.' + format.toLowerCase())
     await (await download).saveAs(file)
-    const stream = JSON.parse(
-      execFileSync('ffprobe', ['-loglevel', 'error', '-show_streams', '-of', 'json', file], {
-        encoding: 'utf8',
-      }),
-    ).streams[0]
-    expect(stream.codec_name).toBe(format === 'GIF' ? 'gif' : 'h264')
+    const probe = JSON.parse(
+      execFileSync(
+        'ffprobe',
+        ['-loglevel', 'error', '-show_streams', '-show_format', '-of', 'json', file],
+        {
+          encoding: 'utf8',
+        },
+      ),
+    )
+    const stream = probe.streams[0]
+    expect(stream.codec_name).toBe({ GIF: 'gif', MP4: 'h264', WebM: 'vp9', PNG: 'png' }[format])
     expect(stream.width).toBe(format === 'GIF' ? 640 : 1280)
-    expect(+stream.duration).toBeGreaterThan(7)
+    if (format !== 'PNG') expect(+probe.format.duration).toBeGreaterThan(7)
     execFileSync('ffmpeg', ['-v', 'error', '-xerror', '-i', file, '-f', 'null', '-'])
   })
 }
@@ -141,14 +146,50 @@ test('captures at viewport resolution and drops private trace payloads', async (
 test('a saved project restores media and styling after reload', async ({ page }) => {
   const btn = (name: string) => page.getByRole('button', { name, exact: true })
   await btn('bloom background').click()
-  await btn('Dolomites trip').click()
+  await btn('Forma headphones').click()
   const pending = page.waitForEvent('download')
   await btn('Save project').click()
   const zip = await pending
-  expect(zip.suggestedFilename()).toBe('Dolomites trip.take.zip')
+  expect(zip.suggestedFilename()).toBe('Forma headphones.take.zip')
   await page.reload()
-  await expect(btn('dusk background')).toHaveAttribute('aria-pressed', 'true')
+  await expect(btn('sand background')).toHaveAttribute('aria-pressed', 'true')
   await page.locator('input[accept=".zip"]').setInputFiles(await zip.path())
   await expect(btn('bloom background')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('.zooms button')).toHaveCount(4)
+  await expect(page.locator('.zooms button')).toHaveCount(5)
+})
+
+test('opens every example and applies a preset without losing shot edits', async ({ page }) => {
+  const btn = (name: string) => page.getByRole('button', { name, exact: true })
+  for (const [name, count] of [
+    ['Dolomites trip', 4],
+    ['Orbit analytics', 5],
+    ['Forma headphones', 5],
+  ] as const) {
+    await btn('Examples').click()
+    await page.locator('.example').filter({ hasText: name }).click()
+    await expect(btn(name)).toBeVisible()
+    await expect(page.locator('.zooms button')).toHaveCount(count)
+  }
+  await btn('Edit shot 2').click()
+  await page.getByLabel('Shot caption').fill('Choose titanium')
+  await page.getByLabel('Mode', { exact: true }).selectOption('smart')
+  await page.getByLabel('Shape').selectOption('ring')
+  await page.getByRole('slider', { name: /Shot zoom/ }).press('ArrowRight')
+  await btn('Style').click()
+  await page.getByLabel('Preset', { exact: true }).selectOption('focus')
+  await expect(btn('iris background')).toHaveAttribute('aria-pressed', 'true')
+  await expect(btn('Edit shot 2')).toContainText('Choose titanium')
+  const pending = page.waitForEvent('download')
+  await btn('Forma headphones').click()
+  await btn('Save project').click()
+  const file = await (await pending).path()
+  await page.reload()
+  await expect(btn('Forma headphones')).toBeVisible()
+  await page.locator('input[accept=".zip"]').setInputFiles(file)
+  await expect(btn('Edit shot 2')).toHaveText('Choose titanium')
+  await btn('Edit shot 2').click()
+  await expect(page.getByLabel('Shot caption')).toHaveValue('Choose titanium')
+  await expect(page.getByRole('slider', { name: /Shot zoom/ })).toHaveValue('1.13')
+  await btn('Reset shot').click()
+  await expect(page.getByLabel('Shot caption')).toHaveValue('')
 })
