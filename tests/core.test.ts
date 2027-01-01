@@ -1,0 +1,79 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { strToU8, zipSync } from 'fflate'
+import { parseTrace } from '../src/trace.ts'
+import { settings, timeline, dimensions, indexAt } from '../src/model.ts'
+
+function sample(legacy = false) {
+  const cast = (at: number) => ({
+    type: 'screencast-frame',
+    width: 800,
+    height: 600,
+    timestamp: at,
+    pageId: 'page',
+    ...(legacy ? { sha1: at + '.jpeg' } : { file: 'screencast/' + at + '.jpeg' }),
+  })
+  const lines = [
+    cast(10),
+    {
+      type: 'before',
+      method: 'click',
+      callId: 'id',
+      startTime: 150,
+      params: { selector: 'PRIVATE' },
+    },
+    { type: 'input', callId: 'id', point: { x: 200, y: 300 } },
+    cast(180),
+    cast(5010),
+  ]
+  return parseTrace(
+    zipSync({
+      '0-trace.trace': strToU8(lines.map((e) => JSON.stringify(e)).join('\n')),
+      'resources/private': strToU8('PRIVATE'),
+      ...Object.fromEntries(
+        [10, 180, 5010].map((t) => [
+          (legacy ? 'resources/' : 'screencast/') + t + '.jpeg',
+          new Uint8Array([255, 216, 255]),
+        ]),
+      ),
+    }),
+  )
+}
+test('reads current and legacy frame layouts and discards private payloads', () => {
+  for (const legacy of [true, false]) {
+    const r = sample(legacy)
+    assert.equal(r.images.size, 3)
+    assert.equal(JSON.stringify(r).includes('PRIVATE'), false)
+    assert.deepEqual(r.actions, [{ at: 140, x: 0.25, y: 0.5, kind: 'click' }])
+  }
+})
+test('paces fast actions, compresses idle time and maps post-click frames', () => {
+  const r = timeline(sample(), settings({ maxPause: 2 }))
+  assert.equal(r.duration, 3200)
+  assert.equal(r.actions[0].at, 1200)
+  assert.equal(r.frames[1].at, 1230)
+  assert.equal(indexAt(r.frames, 1229), 0)
+  assert.equal(indexAt(r.frames, 1230), 1)
+  const edited = timeline(sample(), settings({ maxPause: 2, start: 0.25, end: 0.75, speed: 2 }))
+  assert.equal(edited.duration, 800)
+  assert.equal(edited.actions[0].at, 200)
+})
+test('validates settings and produces encoder-compatible dimensions', () => {
+  assert.deepEqual(dimensions(sample(), settings({ aspect: '9:16' }), 1280), {
+    width: 720,
+    height: 1280,
+  })
+  for (const invalid of [
+    { theme: 'oops' },
+    { speed: 0 },
+    { start: 0.9, end: 0.3 },
+    { unknown: 1 },
+    { zoom: Infinity },
+    { cursor: 'yes' },
+  ])
+    assert.throws(() => settings(invalid))
+})
+test('rejects corrupt and screenshot-free archives', () => {
+  assert.throws(() => parseTrace(new Uint8Array([4])), /ZIP/)
+  assert.throws(() => parseTrace(zipSync({})), /No screenshots/)
+})
