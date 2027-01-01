@@ -92,3 +92,17 @@ test('portable projects round-trip original frames and edits, excluding unrelate
   )
   assert.equal(Buffer.from(bytes).includes('PRIVATE'), false)
 })
+
+test('camera tracks move toward their target smoothly and ease back out', async () => {
+  const { camera } = await import('../src/paint.ts')
+  const config = settings({ zoom: 1.5 })
+  const track = timeline(sample(), config)
+  const t = track.actions[0].at
+  assert.equal(camera(track, 0, config).scale, 1)
+  assert.ok(camera(track, t - 300, config).scale > 1)
+  assert.equal(camera(track, t, config).scale, 1.5)
+  assert.equal(camera(track, t, config).x, 0.25)
+  assert.equal(camera(track, t, config).y, 0.5)
+  assert.equal(camera(track, t + 1200, config).scale, 1)
+  assert.equal(camera(track, t, settings({ zoom: 1 })).scale, 1)
+})
