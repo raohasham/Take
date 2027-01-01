@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Forma · Aera One</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #faf9f6;
+        color: #1c1c19;
+        font:
+          1.4vw Arial,
+          sans-serif;
+        letter-spacing: -0.03em;
+        overflow: hidden;
+      }
+      button {
+        cursor: pointer;
+        color: inherit;
+        font: inherit;
+        letter-spacing: inherit;
+        background: none;
+        border: 0;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      svg {
+        width: 1.7vw;
+        height: 1.7vw;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      header,
+      footer,
+      button,
+      .options,
+      .info,
+      .order,
+      .quantity,
+      .brand,
+      .specs,
+      .total {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      footer,
+      .order,
+      .total {
+        justify-content: space-between;
+      }
+      header {
+        position: absolute;
+        inset: 0 0 auto;
+        padding: 2.45vw 4vw;
+        z-index: 2;
+      }
+      .brand {
+        font-weight: bold;
+        font-size: 2.1vw;
+        gap: 0.6vw;
+        letter-spacing: -0.07em;
+      }
+      .brand svg {
+        width: 2.7vw;
+        height: 2.1vw;
+        stroke-width: 4;
+      }
+      #bag {
+        gap: 0.65vw;
+        font-size: 1.2vw;
+      }
+      figure {
+        margin: 0;
+        position: absolute;
+        inset: 0 48% 0 0;
+        background: #d7ceca;
+        overflow: hidden;
+      }
+      figure img {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 100%;
+        transform: translate(-50%, -50%);
+        opacity: 0;
+        transition: opacity 0.48s cubic-bezier(0.2, 0.65, 0.3, 1);
+        mask-image: linear-gradient(transparent, #000 5%, #000 94%, transparent);
+      }
+      figure img.current {
+        opacity: 1;
+      }
+      figure img:first-child {
+        opacity: 1;
+      }
+      footer {
+        position: absolute;
+        bottom: 2.5vw;
+        left: 4vw;
+        right: 4vw;
+        font-size: 0.94vw;
+        letter-spacing: 0.13em;
+      }
+      .ticks {
+        display: flex;
+        gap: 0.32vw;
+      }
+      .ticks i {
+        background: #0002;
+        width: 2.1vw;
+        height: 0.18vw;
+        transition: background 0.4s;
+      }
+      .ticks i.on {
+        background: #111;
+      }
+      article {
+        position: absolute;
+        left: 59%;
+        width: 34%;
+        top: 52%;
+        transform: translateY(-50%);
+      }
+      small {
+        font-size: 0.91vw;
+        letter-spacing: 0.16em;
+        font-weight: bold;
+      }
+      h1 {
+        font-size: 6.9vw;
+        letter-spacing: -0.087em;
+        line-height: 1;
+        margin: 1.35vw 0 1.1vw;
+        font-weight: 500;
+      }
+      p {
+        color: #67665f;
+        line-height: 1.48;
+        font-size: 1.43vw;
+        max-width: 32vw;
+      }
+      .options {
+        margin: 3.1vw 0 1.4vw;
+        gap: 1.2vw;
+      }
+      .options button {
+        height: 3.4vw;
+        width: 3.4vw;
+        border-radius: 50%;
+        background: var(--color);
+        padding: 0;
+        box-shadow: inset 0 0 0 0.24vw #faf9f6;
+        transition:
+          box-shadow 0.25s,
+          transform 0.25s;
+      }
+      .options button[aria-pressed='true'] {
+        box-shadow:
+          inset 0 0 0 0.24vw #faf9f6,
+          0 0 0 0.13vw #191916;
+      }
+      #finish {
+        font-size: 1.28vw;
+        margin-left: 0.55vw;
+      }
+      .buy {
+        font-weight: 500;
+        justify-content: space-between;
+        width: 100%;
+        background: #20201e;
+        color: white;
+        border-radius: 4vw;
+        padding: 1.46vw 2.25vw;
+        margin-top: 2.36vw;
+        font-size: 1.45vw;
+      }
+      .buy span {
+        display: flex;
+        align-items: center;
+        gap: 1vw;
+      }
+      .buy:active {
+        background: #41413d;
+      }
+      .info {
+        color: #63635e;
+        justify-content: center;
+        gap: 0.55vw;
+        margin-top: 1.25vw;
+        font-size: 1.04vw;
+      }
+      .info svg {
+        width: 1.35vw;
+      }
+      aside {
+        position: absolute;
+        inset: 0 0 0 auto;
+        width: 43%;
+        background: #fffefa;
+        padding: 3.3vw 4vw;
+        z-index: 5;
+        transform: translateX(101%);
+        transition: transform 0.58s cubic-bezier(0.2, 0.85, 0.28, 1);
+      }
+      #shade {
+        position: fixed;
+        inset: 0;
+        z-index: 3;
+        background: #1e160f55;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.48s;
+      }
+      .open #shade {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      .open aside {
+        transform: none;
+      }
+      h2 {
+        font-size: 3.2vw;
+        letter-spacing: -0.06em;
+        font-weight: 500;
+      }
+      aside button {
+        padding: 0;
+      }
+      .order {
+        margin-top: 3.1vw;
+        padding-bottom: 2.7vw;
+        border-bottom: 1px solid #dddcd8;
+        gap: 1.7vw;
+      }
+      .order h3 {
+        margin: 0 0 0.4vw;
+        font-size: 1.65vw;
+      }
+      .order p {
+        font-size: 1.2vw;
+      }
+      .order img {
+        width: 9vw;
+        border-radius: 1vw;
+      }
+      .order > div {
+        flex: 1;
+      }
+      .quantity {
+        gap: 1.35vw;
+        margin-top: 1vw;
+        font-size: 1.28vw;
+      }
+      .quantity button {
+        background: #eeede8;
+        border-radius: 50%;
+        width: 2vw;
+        height: 2vw;
+        justify-content: center;
+      }
+      .total {
+        margin-top: 2.3vw;
+        font-size: 1.55vw;
+      }
+      aside .buy {
+        justify-content: center;
+        padding: 1.4vw 0;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 36 26"><path d="M3 23 14 3m-3 20L22 3m-3 20L30 3m-3 20 6-11" /></svg>Forma
+      </div>
+      <button id="bag">
+        <svg viewBox="0 0 24 24"><path d="M4 7H20l1 14H3ZM8 9V6a4 4 0 1 1 8 0v3" /></svg>Bag (<span
+          id="count"
+          >0</span
+        >)
+      </button>
+    </header>
+    <figure>
+      <img src="citrus.png" alt="Aera One in citrus orange" />
+      <img src="carbon.png" alt="Aera One in graphite" />
+      <img src="titanium.png" alt="Aera One in titanium" />
+      <footer>
+        <span>F – 01</span>
+        <div class="ticks"><i></i><i></i><i></i></div>
+      </footer>
+    </figure>
+    <article>
+      <small>WIRELESS HEADPHONES</small>
+      <h1>Aera One</h1>
+      <p>Immersive sound. Adaptive noise cancellation. Up to 40 hours of listening.</p>
+      <div class="options">
+        <button aria-label="Citrus" style="--color: #eb5b19"></button>
+        <button aria-label="Graphite" style="--color: #353535"></button>
+        <button aria-label="Titanium" style="--color: #bdb1a3"></button>
+        <span id="finish"></span>
+      </div>
+      <button class="buy" id="add">
+        <span>Add to bag</span
+        ><span
+          >$349 <svg viewBox="0 0 24 24"><path d="M2 12h19m-7-7 7 7-7 7" /></svg
+        ></span>
+      </button>
+      <div class="info">
+        <svg viewBox="0 0 24 24">
+          <path d="M2 17V5h12v12H8m6-9h4l4 5v4h-2m-5 0h-1" />
+          <circle cx="6" cy="17" r="2" />
+          <circle cx="18" cy="17" r="2" /></svg
+        >Free shipping and returns
+      </div>
+    </article>
+    <div id="shade"></div>
+    <aside>
+      <div class="total">
+        <h2>Your bag</h2>
+        <button aria-label="Close bag">
+          <svg viewBox="0 0 24 24"><path d="M4 4l16 16M4 20 20 4" /></svg>
+        </button>
+      </div>
+      <div id="items"></div>
+      <div class="total">Subtotal <span id="price"></span></div>
+      <button class="buy" id="continue">Continue shopping</button>
+    </aside>
+    <script>
+      const all = (s) => [...document.querySelectorAll(s)]
+      const photos = all('figure img'),
+        options = all('.options button')
+      let current = 0
+      const quantities = [0, 0, 0]
+      function select(n) {
+        current = n
+        photos.forEach((p, i) => {
+          p.classList.toggle('current', i === n)
+          options[i].setAttribute('aria-pressed', String(i === n))
+          all('.ticks i')[i].classList.toggle('on', i === n)
+        })
+        document.querySelector('#finish').textContent = options[n].ariaLabel
+      }
+      options.forEach((b, i) => (b.onclick = () => select(i)))
+      select(0)
+      function bag() {
+        const sum = quantities.reduce((a, b) => a + b, 0)
+        document.querySelector('#count').textContent = sum
+        document.querySelector('#price').textContent = '$' + sum * 349
+        const items = document.querySelector('#items')
+        items.replaceChildren()
+        quantities.forEach((q, i) => {
+          if (!q) return
+          const order = document.createElement('div')
+          order.className = 'order'
+          order.innerHTML =
+            '<img alt="" src="' +
+            photos[i].src +
+            '"><div><h3>Aera One</h3><p>' +
+            options[i].ariaLabel +
+            '</p><div class="quantity"><button aria-label="Remove one">−</button>' +
+            q +
+            '<button aria-label="Add one">+</button></div></div>$' +
+            349 * q
+          order.querySelectorAll('button').forEach(
+            (button, j) =>
+              (button.onclick = () => {
+                quantities[i] += j === 0 ? -1 : 1
+                bag()
+              }),
+          )
+          items.append(order)
+        })
+        document.body.classList.add('open')
+      }
+      document.querySelector('#add').onclick = () => {
+        quantities[current]++
+        bag()
+      }
+      document.querySelector('#bag').onclick = bag
+      all('#continue,#shade,[aria-label="Close bag"]').forEach(
+        (el) => (el.onclick = () => document.body.classList.remove('open')),
+      )
+    </script>
+  </body>
+</html>

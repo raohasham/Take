@@ -113,7 +113,12 @@
         border-radius: 50%;
       }
       aside {
-        display: none;
+        opacity: 0;
+        transform: translateX(54px);
+        pointer-events: none;
+        transition:
+          opacity 0.4s,
+          transform 0.55s cubic-bezier(0.25, 0.8, 0.22, 1);
         background: #fffdf8;
         color: #1c292b;
         border-radius: 19px;
@@ -125,7 +130,9 @@
         box-shadow: 0 20px 65px #0003;
       }
       aside.open {
-        display: block;
+        opacity: 1;
+        transform: none;
+        pointer-events: auto;
       }
       h2 {
         font:
@@ -155,9 +162,43 @@
         font-size: 24px;
       }
       p {
+        margin: 0;
+        overflow: hidden;
+        max-height: 0;
+        opacity: 0;
+        transition: all 0.36s ease;
         line-height: 1.4;
         font-size: 16px;
         color: #57605d;
+      }
+      p:not(:empty) {
+        max-height: 110px;
+        opacity: 1;
+        margin-top: 16px;
+      }
+      aside button {
+        transition:
+          color 0.3s,
+          background 0.3s;
+      }
+      aside button.active {
+        color: #127951;
+        font-weight: bold;
+      }
+      #add.saved {
+        background: #157044;
+      }
+      .primary {
+        transition: transform 0.3s;
+      }
+      .primary:active {
+        transform: scale(0.96);
+      }
+      body:has(aside.open) .summary {
+        opacity: 0;
+      }
+      .summary {
+        transition: opacity 0.35s;
       }
     </style>
   </head>
@@ -208,6 +249,10 @@
         panel.classList.add('open')
       }
       function details(day) {
+        panel.querySelectorAll('button[onclick^="details"]').forEach((button, i) => {
+          button.classList.toggle('active', i === day)
+          button.querySelector('b').textContent = i === day ? '–' : '+'
+        })
         panel.querySelector('p').textContent = [
           'Begin with a lakeside walk beneath the limestone peaks. 4 km · 2 hours',
           'Follow the loop around the three peaks and stop at Rifugio Locatelli for lunch. 10 km · 5 hours',
@@ -217,8 +262,9 @@
       let saved = false
       function toggleSaved() {
         saved = !saved
+        document.querySelector('#add').classList.toggle('saved', saved)
         document.getElementById('save').textContent = saved ? 'Saved' : 'Save trip'
-        document.getElementById('add').textContent = saved ? '✓ Itinerary saved' : 'Save itinerary'
+        document.getElementById('add').textContent = saved ? 'Itinerary saved' : 'Save itinerary'
       }
     </script>
   </body>

@@ -9,3 +9,6 @@ playwright-report/
 .env*
 .DS_Store
 !studio/public/roam.zip
+
+!studio/public/forma.zip
+!studio/public/metrics.zip

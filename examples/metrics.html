@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orbit · Revenue</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font:
+          1.22vw Arial,
+          sans-serif;
+        letter-spacing: -0.02em;
+        background: #101113;
+        margin: 0;
+        color: #f8f8fa;
+        overflow: hidden;
+      }
+      header,
+      .brand,
+      .account,
+      nav,
+      .control,
+      .heading,
+      .summary,
+      .choices,
+      button,
+      .top,
+      .key,
+      .footer,
+      .legend,
+      .foot {
+        display: flex;
+        align-items: center;
+      }
+      header {
+        height: 6.3vw;
+        border-bottom: 1px solid #2a2b2f;
+        padding: 0 4.3vw;
+        gap: 5vw;
+      }
+      .brand {
+        gap: 0.7vw;
+        font-weight: 600;
+        font-size: 1.93vw;
+        letter-spacing: -0.06em;
+      }
+      .brand svg {
+        height: 2.35vw;
+        width: 2.35vw;
+      }
+      .account {
+        margin-left: auto;
+        gap: 0.8vw;
+        font-size: 1.17vw;
+        color: #c4c5cb;
+      }
+      .account b {
+        display: grid;
+        place-items: center;
+        background: #38373f;
+        color: #eeeef2;
+        width: 2.4vw;
+        height: 2.4vw;
+        border-radius: 50%;
+        font-size: 1vw;
+      }
+      nav {
+        gap: 2.7vw;
+        color: #878893;
+      }
+      nav strong {
+        color: white;
+        font-weight: 500;
+      }
+      main {
+        margin: 3.15vw 5.2vw 0;
+      }
+      .heading,
+      .top,
+      .footer,
+      .foot {
+        justify-content: space-between;
+      }
+      h1 {
+        font-size: 2.45vw;
+        font-weight: 500;
+        letter-spacing: -0.045em;
+        margin: 0;
+      }
+      button {
+        gap: 0.52vw;
+        font: inherit;
+        cursor: pointer;
+        background: transparent;
+        border: none;
+        color: #9a9ca3;
+        justify-content: center;
+      }
+      .control,
+      .choices {
+        background: #1c1d20;
+        border: 1px solid #323337;
+        border-radius: 0.85vw;
+        padding: 0.25vw;
+      }
+      .choices button {
+        font-size: 1.1vw;
+        padding: 0.64vw 1.14vw;
+        border-radius: 0.54vw;
+        transition: 0.23s;
+      }
+      .choices button[aria-pressed='true'] {
+        background: #36373e;
+        color: white;
+        box-shadow: 0 2px 5px #0002;
+      }
+      section {
+        margin-top: 2vw;
+        background: linear-gradient(140deg, #1b1c20, #16171a);
+        border: 1px solid #323338;
+        border-radius: 1.45vw;
+        overflow: hidden;
+      }
+      .top {
+        padding: 2.35vw 2.75vw 1.6vw;
+      }
+      label {
+        font-size: 1.26vw;
+        color: #b5b6be;
+      }
+      .summary {
+        margin-top: 0.65vw;
+        gap: 1.35vw;
+      }
+      #number {
+        font-size: 3.7vw;
+        font-weight: 500;
+        letter-spacing: -0.055em;
+        font-variant-numeric: tabular-nums;
+      }
+      #change {
+        background: #243931;
+        color: #63e6ad;
+        padding: 0.4vw 0.72vw;
+        border-radius: 2vw;
+        font-weight: 500;
+        font-size: 1.05vw;
+      }
+      .key {
+        gap: 1.8vw;
+      }
+      .legend,
+      .key button {
+        font-size: 1.15vw;
+        color: #d6d6de;
+        gap: 0.65vw;
+      }
+      .legend:before {
+        content: '';
+        width: 0.75vw;
+        height: 0.75vw;
+        border-radius: 50%;
+        background: #8df3c2;
+      }
+      .key i {
+        border: 1px solid #60616b;
+        border-radius: 0.25vw;
+        width: 1.05vw;
+        height: 1.05vw;
+      }
+      .key button[aria-pressed='true'] i {
+        background: #ad9fff;
+        box-shadow: inset 0 0 0 0.19vw #1b1c20;
+        border-color: #ad9fff;
+      }
+      .graph {
+        margin: 0 2.8vw;
+        position: relative;
+      }
+      svg {
+        display: block;
+        overflow: visible;
+      }
+      #chart {
+        width: 100%;
+        height: 22vw;
+      }
+      text {
+        font-family: Arial;
+        fill: #89909a;
+        font-size: 15px;
+      }
+      #previous {
+        opacity: 0;
+        transition: opacity 0.4s ease;
+      }
+      #previous.show {
+        opacity: 0.95;
+      }
+      .footer {
+        margin: 0 2.8vw 1.95vw 7.6vw;
+        font-size: 1.02vw;
+        color: #989aa2;
+      }
+      .foot {
+        border-top: 1px solid #2e3036;
+        padding: 1.5vw 2.7vw;
+        color: #93949f;
+        letter-spacing: 0;
+        font-size: 1.1vw;
+      }
+      .foot span {
+        display: flex;
+        gap: 0.7vw;
+        align-items: center;
+      }
+      .foot i {
+        width: 0.6vw;
+        height: 0.6vw;
+        background: #7defb2;
+        border-radius: 50%;
+        box-shadow: 0 0 0 0.3vw #7defb210;
+      }
+      button[aria-label='Inspect peak'] {
+        position: absolute;
+        left: 82.75%;
+        transform: translate(-50%, -50%);
+        width: 3vw;
+        height: 3vw;
+        border-radius: 50%;
+      }
+      #tip {
+        position: absolute;
+        right: 19%;
+        padding: 1vw 1.25vw;
+        background: #fafafc;
+        color: #18191c;
+        border-radius: 0.8vw;
+        box-shadow: 0 0.6vw 2vw #08080955;
+        opacity: 0;
+        transform: translateY(1vw);
+        transition: 0.3s;
+        pointer-events: none;
+      }
+      #tip b {
+        display: block;
+        margin-top: 0.35vw;
+        font-size: 1.4vw;
+      }
+      #tip.show {
+        opacity: 1;
+        transform: none;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 36 36">
+          <g stroke="#9afbcc" fill="none" stroke-width="2.6" transform="rotate(-36 18 18)">
+            <ellipse cx="18" cy="18" rx="18" ry="7" />
+            <circle cx="18" cy="18" r="13" />
+          </g></svg
+        >Orbit
+      </div>
+      <nav><strong>Overview</strong><span>Payments</span><span>Customers</span></nav>
+      <div class="account">Northwind Studio<b>NS</b></div>
+    </header>
+    <main>
+      <div class="heading">
+        <h1>Revenue overview</h1>
+        <div class="choices">
+          <button>7 days</button><button>30 days</button><button>90 days</button
+          ><button>Year</button>
+        </div>
+      </div>
+      <section>
+        <div class="top">
+          <div>
+            <label>Gross revenue</label>
+            <div class="summary">
+              <span id="number">$84,620</span><span id="change">+24.8%</span>
+            </div>
+          </div>
+          <div class="key">
+            <span class="legend">Revenue</span
+            ><button id="compare" aria-pressed="false"><i></i>Compare period</button>
+          </div>
+        </div>
+        <div class="graph">
+          <svg id="chart" viewBox="0 0 1200 315" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
+                <stop stop-color="#56f1a9" stop-opacity=".32" />
+                <stop offset="1" stop-color="#56f1a9" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            <g id="grid"></g>
+            <path id="area" fill="url(#fill)" />
+            <path
+              id="previous"
+              stroke="#b7a3ff"
+              stroke-width="3"
+              stroke-dasharray="6 6"
+              fill="none"
+            />
+            <path
+              id="line"
+              fill="none"
+              stroke="#88f6bb"
+              stroke-width="3.6"
+              stroke-linecap="round"
+            />
+            <circle cx="993" r="14" fill="#a1ffcc33" />
+            <circle cx="993" r="6" fill="#96ffc6" stroke="#1b2923" stroke-width="2" />
+          </svg>
+          <div id="tip"></div>
+          <button aria-label="Inspect peak"></button>
+        </div>
+        <div class="footer"></div>
+        <div class="foot">
+          <span><i></i>Updated just now</span><span id="period"></span>
+        </div>
+      </section>
+    </main>
+    <script>
+      const $ = (s) => document.querySelector(s),
+        all = (s) => [...document.querySelectorAll(s)]
+      const data = [
+        [
+          18342,
+          '14.2',
+          'Dec 25 – Dec 31',
+          'Wed Thu Fri Sat Sun Mon Tue',
+          [
+            15, 32, 28, 34, 24, 31, 15, 23, 29, 57, 45, 54, 40, 28, 38, 56, 62, 73, 60, 76, 67, 43,
+            62, 83, 90, 64, 78, 74, 80,
+          ],
+        ],
+        [
+          84620,
+          '24.8',
+          'Dec 2 – Dec 31',
+          'Dec-2 Dec-7 Dec-12 Dec-17 Dec-22 Dec-27 Dec-31',
+          [
+            14, 18, 12, 26, 32, 21, 22, 40, 37, 57, 56, 33, 47, 41, 29, 35, 49, 47, 65, 74, 55, 52,
+            58, 82, 89, 69, 76, 72, 93,
+          ],
+        ],
+        [
+          245814,
+          '31.6',
+          'Oct 3 – Dec 31',
+          'Oct-3 Oct-18 Nov-2 Nov-17 Dec-2 Dec-17 Dec-31',
+          [
+            28, 18, 34, 38, 27, 44, 54, 38, 49, 48, 30, 27, 35, 29, 50, 68, 60, 54, 38, 45, 53, 42,
+            73, 69, 94, 79, 82, 92, 88,
+          ],
+        ],
+        [
+          963750,
+          '42.1',
+          'Jan 1 – Dec 31',
+          'Jan Mar May Jul Sep Nov Dec',
+          [
+            7, 17, 20, 10, 25, 19, 26, 38, 22, 31, 44, 39, 34, 46, 50, 37, 34, 47, 44, 61, 53, 66,
+            60, 69, 79, 67, 74, 82, 95,
+          ],
+        ],
+      ]
+      const money = (n) => '$' + Math.round(n).toLocaleString('en-US')
+      let prev = 1,
+        active = 1,
+        raf
+      function path(arr) {
+        let d = ''
+        for (let i = 0; i < arr.length; i++) {
+          const x = 65 + i * 38.68,
+            y = 290 - arr[i] * 2.87
+          if (!i) d = 'M65 ' + y
+          else
+            d +=
+              ' C' +
+              (x - 19) +
+              ' ' +
+              (290 - arr[i - 1] * 2.87) +
+              ' ' +
+              (x - 19) +
+              ' ' +
+              y +
+              ' ' +
+              x +
+              ' ' +
+              y
+        }
+        return d
+      }
+      function draw(n, p) {
+        const a = data[prev],
+          b = data[n],
+          inter = (v, w) => v + (w - v) * p
+        const values = b[4].map((v, i) => inter(a[4][i], v))
+        const d = path(values)
+        $('#number').textContent = money(inter(a[0], b[0]))
+        $('#area').setAttribute('d', d + ' L1148 290 H65 Z')
+        $('#line').setAttribute('d', d)
+        $('#previous').setAttribute(
+          'd',
+          path(values.map((v, i) => Math.max(8, v * 0.66 + Math.cos(i) * 9))),
+        )
+        const y = 290 - values[24] * 2.87
+        all('circle[cx="993"]').forEach((c) => c.setAttribute('cy', y))
+        $('button[aria-label]').style.top = y / 3.15 + '%'
+        $('#tip').style.top = y / 3.15 + '%'
+      }
+      function select(n, animate = true) {
+        cancelAnimationFrame(raf)
+        prev = active
+        active = n
+        const row = data[n]
+        $('#change').textContent = '+' + row[1] + '%'
+        $('#period').textContent = row[2]
+        $('.footer').innerHTML = row[3]
+          .split(' ')
+          .map((v) => '<span>' + v.replace('-', ' ') + '</span>')
+          .join('')
+        $('#grid').innerHTML = [0, 1, 2, 3, 4]
+          .map(
+            (v, i) =>
+              '<text x="0" y="' +
+              (296 - i * 70) +
+              '">$' +
+              i * [5, 25, 70, 250][n] +
+              'k</text><path stroke="#36373d" stroke-dasharray="4 5" d="M65 ' +
+              (290 - i * 70) +
+              'H1148"/>',
+          )
+          .join('')
+        $('#tip').classList.remove('show')
+        $('#tip').innerHTML =
+          'Revenue<b>' + money(row[4][24] * [200, 1000, 2800, 10000][n]) + '</b>'
+        all('.choices button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)))
+        const start = performance.now()
+        function frame(t) {
+          const p = animate ? Math.min(1, (t - start) / 760) : 1
+          draw(n, p * p * (3 - 2 * p))
+          if (p < 1) raf = requestAnimationFrame(frame)
+        }
+        frame(start)
+      }
+      all('.choices button').forEach((b, i) => (b.onclick = () => select(i)))
+      $('#compare').onclick = () =>
+        $('#compare').setAttribute('aria-pressed', String($('#previous').classList.toggle('show')))
+      $('button[aria-label]').onclick = () => $('#tip').classList.toggle('show')
+      select(1, false)
+    </script>
+  </body>
+</html>
