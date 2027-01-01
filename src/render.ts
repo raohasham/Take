@@ -1,0 +1,138 @@
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtemp, mkdir, rename, rm } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { pipeline } from 'node:stream/promises'
+import { createCanvas, loadImage } from '@napi-rs/canvas'
+import { dimensions, indexAt, timeline, type Settings, type Recording } from './model.js'
+import { backdrop, paint } from './paint.js'
+
+function context(canvas: ReturnType<typeof makeCanvas>) {
+  return canvas.getContext('2d') as unknown as CanvasRenderingContext2D
+}
+const makeCanvas = (w: number, h: number) => createCanvas(w, h)
+
+async function encode(args: string[], pixels?: AsyncIterable<Buffer>) {
+  const ffmpeg = spawn(
+    process.env.FFMPEG_PATH || 'ffmpeg',
+    ['-loglevel', 'error', '-nostdin', '-y', ...args],
+    {
+      stdio: ['pipe', 'ignore', 'pipe'],
+    },
+  )
+  let stderr = ''
+  ffmpeg.stderr.on('data', (data) => {
+    stderr = (stderr + data).slice(-4096)
+  })
+  const exited = once(ffmpeg, 'close')
+  if (!pixels) ffmpeg.stdin.end()
+  const [status, feed] = await Promise.allSettled([
+    exited,
+    pixels ? pipeline(pixels, ffmpeg.stdin) : Promise.resolve(),
+  ])
+  if (status.status === 'rejected') {
+    if (status.reason.code === 'ENOENT')
+      throw new Error('FFmpeg was not found. Install it or set FFMPEG_PATH.')
+    throw status.reason
+  }
+  if (feed.status === 'rejected' && feed.reason.code !== 'EPIPE') throw feed.reason
+  if (status.value[0] !== 0)
+    throw new Error('FFmpeg failed: ' + (stderr.trim() || status.value.join(' ')))
+  if (feed.status === 'rejected') throw feed.reason
+}
+
+export async function render(
+  source: Recording,
+  settings: Settings,
+  output: string,
+  size: number,
+  fps: number,
+  progress?: (value: number) => void,
+) {
+  const track = timeline(source, settings)
+  const { width, height } = dimensions(source, settings, size)
+  const count = Math.ceil((track.duration * fps) / 1000)
+  const canvas = makeCanvas(width, height)
+  const background = makeCanvas(width, height)
+  backdrop(context(background), settings.theme)
+  const ctx = context(canvas)
+  async function* pixels() {
+    let previous: string | undefined
+    let img: CanvasImageSource
+    for (let i = 0; i < count; i++) {
+      const t = (i * 1000) / fps
+      const key = track.frames[Math.max(0, indexAt(track.frames, t))].key
+      if (key !== previous) {
+        img = (await loadImage(
+          Buffer.from(source.images.get(key)!),
+        )) as unknown as CanvasImageSource
+        previous = key
+      }
+      paint(ctx, source, track, settings, t, img!, background as unknown as CanvasImageSource)
+      // Skia reuses this memory when drawing the next frame.
+      yield Buffer.from(canvas.data())
+      progress?.((i + 1) / count)
+    }
+  }
+  await mkdir(dirname(output), { recursive: true })
+  const tmp = await mkdtemp(join(dirname(output), '.take-'))
+  const video = join(tmp, 'encoded.mp4')
+  try {
+    await encode(
+      [
+        '-f',
+        'rawvideo',
+        '-pixel_format',
+        'rgba',
+        '-video_size',
+        width + 'x' + height,
+        '-framerate',
+        String(fps),
+        '-i',
+        'pipe:0',
+        '-an',
+        '-c:v',
+        'libx264',
+        '-preset',
+        'veryfast',
+        '-crf',
+        '16',
+        '-pix_fmt',
+        'yuv420p',
+        '-movflags',
+        '+faststart',
+        video,
+      ],
+      pixels(),
+    )
+    if (output.endsWith('.gif')) {
+      // Two bounded-memory passes instead of buffering every uncompressed frame.
+      const palette = join(tmp, 'colors.png')
+      const gif = join(tmp, 'encoded.gif')
+      await encode([
+        '-i',
+        video,
+        '-vf',
+        'palettegen=reserve_transparent=0',
+        '-frames:v',
+        '1',
+        palette,
+      ])
+      await encode([
+        '-i',
+        video,
+        '-i',
+        palette,
+        '-lavfi',
+        'paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle',
+        '-loop',
+        '0',
+        gif,
+      ])
+      await rename(gif, output)
+    } else await rename(video, output)
+  } finally {
+    await rm(tmp, { recursive: true, force: true })
+  }
+  return { count, width, height, duration: track.duration }
+}
