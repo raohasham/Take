@@ -113,3 +113,27 @@ test('fits a narrow phone and desktop without horizontal scrolling', async ({ pa
     expect(rect!.width + rect!.x).toBeLessThanOrEqual(width)
   }
 })
+
+test('captures at viewport resolution and drops private trace payloads', async ({ browser }) => {
+  const { capture, parseTrace } = await import('../dist/index.js')
+  const { loadImage } = await import('@napi-rs/canvas')
+  const page = await browser.newPage({ viewport: { width: 1400, height: 850 } })
+  try {
+    const bytes = await capture(
+      page,
+      async (p) => {
+        await p.setContent('<button data-testid="PRIVATE_MARKER">Show details</button>')
+        await p.getByTestId('PRIVATE_MARKER').click()
+      },
+      { theme: 'tide' },
+    )
+    const r = parseTrace(bytes)
+    expect(Buffer.from(bytes).includes('PRIVATE_MARKER')).toBe(false)
+    expect(r.actions).toHaveLength(1)
+    expect(r.config?.theme).toBe('tide')
+    const image = await loadImage(Buffer.from(r.images.get(r.frames.at(-1)!.key)!))
+    expect(image.width).toBe(1400)
+  } finally {
+    await page.close()
+  }
+})

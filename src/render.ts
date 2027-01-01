@@ -45,10 +45,15 @@ export async function render(
   source: Recording,
   settings: Settings,
   output: string,
-  size: number,
-  fps: number,
+  size = output.endsWith('.gif') ? 800 : 1280,
+  fps = output.endsWith('.gif') ? 12 : 30,
   progress?: (value: number) => void,
 ) {
+  if (!/\.(gif|mp4)$/.test(output)) throw new Error('Output must end with .mp4 or .gif')
+  if (!Number.isInteger(size) || size < 320 || size > 3840)
+    throw new Error('Size must be an integer between 320 and 3840')
+  if (!Number.isInteger(fps) || fps < 1 || fps > 60)
+    throw new Error('FPS must be an integer between 1 and 60')
   const track = timeline(source, settings)
   const { width, height } = dimensions(source, settings, size)
   const count = Math.ceil((track.duration * fps) / 1000)

@@ -25,7 +25,8 @@
     "sample": "tsc && node scripts/sample.mjs",
     "studio": "node dist/cli.js studio",
     "dev": "vite",
-    "e2e": "playwright test -c e2e/playwright.config.ts"
+    "e2e": "playwright test -c e2e/playwright.config.ts",
+    "prepare": "npm run build"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",
@@ -48,5 +49,7 @@
     "tsx": "^4.23.18",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
-  }
+  },
+  "exports": "./dist/index.js",
+  "types": "./dist/index.d.ts"
 }
