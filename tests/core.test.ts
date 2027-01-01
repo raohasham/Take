@@ -103,6 +103,34 @@ test('camera tracks move toward their target smoothly and ease back out', async 
   assert.equal(camera(track, t, config).scale, 1.5)
   assert.equal(camera(track, t, config).x, 0.25)
   assert.equal(camera(track, t, config).y, 0.5)
-  assert.equal(camera(track, t + 1200, config).scale, 1)
+  assert.equal(camera(track, t + 1000 * (config.hold + config.zoomOut), config).scale, 1)
   assert.equal(camera(track, t, settings({ zoom: 1 })).scale, 1)
+})
+
+test('smart zoom holds through neighboring clicks and respects individual shot edits', async () => {
+  const { camera } = await import('../src/paint.ts')
+  const r = sample()
+  r.actions.push({ at: 2040, x: 0.72, y: 0.42, kind: 'click' })
+  const config = settings({ zoom: 1.3, edits: { 1: { zoom: 1.6, x: 0.62, caption: 'Save' } } })
+  const track = timeline(r, config)
+  const [a, b] = track.actions
+  assert.ok(Math.abs(camera(track, (a.at + b.at) / 2, config).scale - 1.45) < 1e-10)
+  assert.equal(camera(track, b.at, config).focusX, 0.62)
+  assert.equal(camera(track, b.at, config).x, 0.72)
+  assert.equal(camera(track, b.at, config).scale, 1.6)
+  for (const options of [
+    { edits: { 1: { zoom: 0 } } },
+    { edits: { 1: { x: 2 } } },
+    { camera: 'invalid' },
+    { rippleColor: 'invalid' },
+    { easing: 'invalid' },
+  ])
+    assert.throws(() => settings(options))
+})
+test('original pacing preserves source time and adds only the chosen holds', () => {
+  const r = sample()
+  const edit = timeline(r, settings({ pacing: 'original', leadIn: 0.4, leadOut: 0.6 }))
+  assert.equal(edit.duration, r.duration + 1000)
+  assert.equal(edit.actions[0].at, 540)
+  assert.equal(edit.frames[1].at, 570)
 })
