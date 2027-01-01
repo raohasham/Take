@@ -9,4 +9,4 @@ export {
   type Settings,
   type Recording,
 } from './model.js'
-export { render } from './render.js'
+export { render, poster } from './render.js'
