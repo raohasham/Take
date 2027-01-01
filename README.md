@@ -4,7 +4,7 @@
 
 ![Take Studio editing a Playwright walkthrough with four automatic zooms](docs/studio.png)
 
-[Watch the result](#see-the-output) · [CLI options](docs/guide.md#command-line) · [Full-resolution capture](docs/guide.md#full-resolution-capture) · [GitHub Actions](docs/guide.md#github-actions)
+[Watch the result](#see-the-output) · [CLI options](docs/guide.md#command-line) · [Full-resolution capture](docs/guide.md#full-resolution-capture) · [Local verification](docs/guide.md#local-verification)
 
 ## Record your first video
 
@@ -50,7 +50,7 @@ node dist/cli.js render studio/public/roam.zip -o takes/trip.mp4
 
 ## Keep recordings current
 
-Save the style from Studio as `take.json`, then use it locally or in [CI](docs/guide.md#github-actions).
+Save the style from Studio as `take.json`, then reuse it on each local render.
 
 ```sh
 npx take record tests/checkout.spec.ts -g "guest checkout" --config take.json -o takes/guest.mp4

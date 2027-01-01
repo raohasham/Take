@@ -26,7 +26,8 @@
     "studio": "node dist/cli.js studio",
     "dev": "vite",
     "e2e": "playwright test -c e2e/playwright.config.ts",
-    "prepare": "npm run build"
+    "prepare": "npm run build",
+    "verify": "node scripts/verify.mjs"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",

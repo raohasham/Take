@@ -95,43 +95,9 @@ try {
 
 Use a fresh browser context with video and tracing disabled. Keep the page open until capture completes. Wait for meaningful visible states after clicks, especially near the end. The [bundled trip](../scripts/sample.mjs) shows a longer example.
 
-## GitHub Actions
+## Local verification
 
-Install Take as a development dependency and commit your lockfile. In a Playwright project configured to start its own test server, add a workflow like this. Adjust the test path and filter for your project. Only upload rendered media after checking the test uses public sample data.
-
-```yaml
-name: Product walkthrough
-on:
-  push:
-    branches: [main]
-  workflow_dispatch:
-permissions:
-  contents: read
-jobs:
-  render:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: npx take record tests/checkout.spec.ts --format both -o takes/checkout
-      - uses: actions/upload-artifact@v4
-        with:
-          name: checkout
-          path: |
-            takes/*.mp4
-            takes/*.gif
-          if-no-files-found: error
-```
-
-This repository's [verification workflow](../.github/workflows/check.yml) also runs tests and decodes the two exports. Artifacts are attached to the run. Changing the README or publishing a release remains a separate decision.
+From the repository root, run `npm run verify` with Chromium, FFmpeg and FFprobe installed. This builds both targets, checks types and formatting, runs the unit and browser tests, records a test, decodes the exported video and GIF, then packages the build in `takes/verified/`. To use system Chromium, set `CHROMIUM_PATH`. All steps run on the current computer.
 
 ## Limitations and troubleshooting
 
