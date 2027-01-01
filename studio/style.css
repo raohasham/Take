@@ -992,7 +992,7 @@ kbd {
   }
 }
 .inspector select,
-.dialog .select select {
+.dialog select[aria-label='Quality'] {
   text-transform: capitalize;
 }
 .swatches {

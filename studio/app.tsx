@@ -25,7 +25,7 @@ import '@fontsource/ibm-plex-mono/400.css'
 import './style.css'
 import { openArchive } from './open'
 import { maxBytes, saveProject } from '../src/trace'
-import { clamp, defaults, dimensions, settings, timeline, type Settings } from '../src/model'
+import { clamp, defaults, dimensions, inCut, settings, timeline, type Settings } from '../src/model'
 import { download, Frames, renderer } from './video'
 import { Inspector, timecode, Select } from './Inspector'
 import { Examples, examples } from './Examples'
@@ -99,7 +99,8 @@ function App() {
     setPlaying(!playing)
   }
   function jump(dir: number) {
-    const points = track?.actions.map((a) => a.at) ?? []
+    const points =
+      track?.actions.filter((a) => inCut(a.at, duration, config)).map((a) => a.at) ?? []
     seek(
       dir < 0
         ? (points.filter((p) => p < time - 50).at(-1) ?? 0)
@@ -121,7 +122,7 @@ function App() {
     request.current = controller
     const { signal } = controller
     setOpening(true)
-    close()
+    if (modal !== 'examples') close()
     setPlaying(false)
     setError('')
     try {
@@ -142,6 +143,7 @@ function App() {
         frames.dispose()
         return
       }
+      if (modal === 'examples') close()
       setProject({
         frames,
         name: file?.name.replace(/(?:\.take)?\.zip$/i, '') || example.name,
@@ -153,7 +155,10 @@ function App() {
       setShot(0)
       setExpanded(false)
     } catch (e) {
-      if (!signal.aborted) fail(e)
+      if (!signal.aborted) {
+        if (modal === 'examples') close()
+        fail(e)
+      }
     } finally {
       if (request.current === controller) setOpening(false)
     }
@@ -265,7 +270,9 @@ function App() {
           e.target.value = ''
           if (file)
             try {
-              update(settings(JSON.parse(await file.text())))
+              const patch = JSON.parse(await file.text())
+              settings(patch)
+              update(patch)
             } catch (e) {
               fail(e)
             }
@@ -480,6 +487,7 @@ function App() {
           {modal === 'export' && (
             <Export
               time={time}
+              setQuality={(quality) => update({ quality })}
               name={project.name}
               config={config}
               frames={frames}
@@ -524,7 +532,14 @@ function App() {
       )}
       {modal === 'import' && <Import close={close} open={choose} sample={() => open('examples')} />}
       {modal === 'examples' && (
-        <Examples close={close} load={(example) => load(undefined, example)} />
+        <Examples
+          pending={opening}
+          close={() => {
+            request.current?.abort()
+            close()
+          }}
+          load={(example) => load(undefined, example)}
+        />
       )}
       {modal === 'help' && <Help close={close} />}
       {opening && project && (

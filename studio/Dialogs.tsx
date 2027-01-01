@@ -94,6 +94,7 @@ export function Help({ close }: { close: () => void }) {
 }
 
 export function Export({
+  setQuality,
   time,
   close,
   name,
@@ -104,12 +105,13 @@ export function Export({
   close: () => void
   name: string
   frames: Frames
+  setQuality: (level: Settings['quality']) => void
   config: Settings
   time: number
   track: Timeline
 }) {
   const [format, setFormat] = useState<'mp4' | 'webm' | 'gif' | 'png'>('mp4')
-  const [quality, setQuality] = useState(config.quality)
+  const quality = config.quality
   const [size, setSize] = useState(1280)
   const [fps, setFps] = useState(30)
   const [progress, setProgress] = useState<number | null>(null)
@@ -127,16 +129,7 @@ export function Export({
       const data =
         format === 'png'
           ? await snapshot(frames, track, config, size, time)
-          : await encode(
-              frames,
-              track,
-              { ...config, quality },
-              format,
-              size,
-              fps,
-              setProgress,
-              controller.signal,
-            )
+          : await encode(frames, track, config, format, size, fps, setProgress, controller.signal)
       if (!controller.signal.aborted) {
         setFile(data)
         download(data, name + '.' + format)

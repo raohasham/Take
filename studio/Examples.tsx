@@ -26,17 +26,24 @@ export const examples = [
 ]
 
 export function Examples({
+  pending,
   load,
   close,
 }: {
+  pending: boolean
   load: (example: (typeof examples)[number]) => void
   close: () => void
 }) {
   return (
-    <Dialog title="Example projects" close={close}>
+    <Dialog title={pending ? 'Opening example…' : 'Example projects'} close={close}>
       <div className="gallery">
         {examples.map((example) => (
-          <button className="example" key={example.id} onClick={() => load(example)}>
+          <button
+            className="example"
+            disabled={pending}
+            key={example.id}
+            onClick={() => load(example)}
+          >
             <div className="thumbnail">
               <img src={'./' + example.id + '.jpg'} alt="" />
               <time>{example.duration}</time>

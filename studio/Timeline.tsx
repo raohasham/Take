@@ -1,5 +1,5 @@
 import { Monitor, ZoomIn, Clapperboard } from 'lucide-react'
-import { indexAt, clamp, type Settings, type Timeline as Track } from '../src/model'
+import { indexAt, clamp, inCut, type Settings, type Timeline as Track } from '../src/model'
 import { type Frames } from './video'
 import { timecode } from './Inspector'
 import type { PointerEvent } from 'react'
@@ -85,7 +85,7 @@ export function Timeline({
         <div className="zooms">
           {actions
             .map((action, index) => ({ ...action, index }))
-            .filter((a) => a.at >= config.leadIn * 1000 && a.at <= duration - config.leadOut * 1000)
+            .filter((a) => inCut(a.at, duration, config))
             .map(({ at, index }, i, visible) => {
               const edit = config.edits[index]
               const zoom = config.zoom === 1 ? 1 : (edit?.zoom ?? config.zoom)

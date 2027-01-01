@@ -1,4 +1,12 @@
-import { clamp, indexAt, themes, type Recording, type Settings, type Timeline } from './model.js'
+import {
+  clamp,
+  indexAt,
+  inCut,
+  themes,
+  type Recording,
+  type Settings,
+  type Timeline,
+} from './model.js'
 
 type Context = CanvasRenderingContext2D
 const ease = (n: number) => clamp(n) ** 2 * (3 - 2 * clamp(n))
@@ -45,8 +53,12 @@ export function camera(track: Timeline, t: number, s: Settings) {
   }
   t = clamp(t, s.leadIn * 1000, track.duration - s.leadOut * 1000)
   const i = indexAt(track.actions, t)
-  const prev = track.actions[i],
-    next = track.actions[i + 1]
+  const visible = (index: number) => {
+    const action = track.actions[index]
+    return action && inCut(action.at, track.duration, s) ? action : undefined
+  }
+  const prev = visible(i),
+    next = visible(i + 1)
   const home = { x: 0.54, y: 0.63, at: -300 }
   const a = prev ?? home,
     b = next ?? a
@@ -63,8 +75,8 @@ export function camera(track: Timeline, t: number, s: Settings) {
   const y = clamp(a.y + dy * travel + dx * arc)
   const age = prev ? t - prev.at : Infinity
   const wait = next ? next.at - t : Infinity
-  const left = s.edits[i],
-    right = s.edits[i + 1]
+  const left = prev && s.edits[i],
+    right = next && s.edits[i + 1]
   const zoomA = (left?.zoom ?? s.zoom) - 1,
     zoomB = (right?.zoom ?? s.zoom) - 1
   const enter = curve(1 - wait / (1000 * s.zoomIn))
@@ -82,9 +94,11 @@ export function camera(track: Timeline, t: number, s: Settings) {
   const focusX = (left?.x ?? a.x) * (1 - pan) + (right?.x ?? b.x) * pan
   const focusY = (left?.y ?? a.y) * (1 - pan) + (right?.y ?? b.y) * pan
   const opacity =
-    s.hideIdle === 0
-      ? 1
-      : Math.max(1 - ease((age - s.hideIdle * 1000) / 280), ease((duration + 300 - wait) / 290))
+    !prev && !next
+      ? 0
+      : s.hideIdle === 0
+        ? 1
+        : Math.max(1 - ease((age - s.hideIdle * 1000) / 280), ease((duration + 300 - wait) / 290))
   return { x, y, focusX, focusY, scale, opacity, age: prev?.kind === 'click' ? age : Infinity }
 }
 
@@ -153,9 +167,11 @@ function pointer(
 function caption(c: Context, track: Timeline, s: Settings, t: number) {
   const i = indexAt(track.actions, t)
   const label = s.edits[i]?.caption
-  if (!label || !track.actions[i]) return
+  if (!label || !track.actions[i] || !inCut(track.actions[i].at, track.duration, s)) return
   const age = t - track.actions[i].at
-  const end = Math.min(3000, (track.actions[i + 1]?.at ?? track.duration) - track.actions[i].at)
+  const following = track.actions[i + 1]
+  const until = following && inCut(following.at, track.duration, s) ? following.at : track.duration
+  const end = Math.min(3000, until - track.actions[i].at)
   const alpha = ease(age / 180) * ease((end - age) / 200)
   if (!alpha) return
   const { width: w, height: h } = c.canvas
@@ -165,15 +181,33 @@ function caption(c: Context, track: Timeline, s: Settings, t: number) {
   c.translate(w / 2, h * 0.925 + (1 - alpha) * 8 * unit)
   const size = 22 * unit
   c.font = '600 ' + size + 'px Arial, sans-serif'
-  const width = Math.min(w * 0.84, c.measureText(label).width)
+  const lines: string[] = []
+  let line = ''
+  const limit = w * 0.84
+  for (const word of label.trim().split(/\s+/)) {
+    const phrase = line ? line + ' ' + word : word
+    if (line && c.measureText(phrase).width > limit) {
+      lines.push(line)
+      line = word
+    } else line = phrase
+  }
+  lines.push(line)
+  const width = Math.min(limit, Math.max(...lines.map((text) => c.measureText(text).width)))
+  const extra = (lines.length - 1) * size * 1.25
   c.fillStyle = 'rgba(13,14,18,.91)'
   c.beginPath()
-  c.roundRect(-width / 2 - 19 * unit, -24 * unit, width + 38 * unit, 48 * unit, 12 * unit)
+  c.roundRect(
+    -width / 2 - 19 * unit,
+    -24 * unit - extra,
+    width + 38 * unit,
+    48 * unit + extra,
+    12 * unit,
+  )
   c.fill()
   c.textAlign = 'center'
   c.textBaseline = 'middle'
   c.fillStyle = 'white'
-  c.fillText(label, 0, 0, width)
+  lines.forEach((text, i) => c.fillText(text, 0, -extra + i * size * 1.25, width))
   c.restore()
 }
 

@@ -5,6 +5,7 @@ import { basename, resolve, dirname } from 'node:path'
 import { Command, Option } from 'commander'
 import {
   settings,
+  inCut,
   themes,
   aspectRatios,
   choices,
@@ -77,7 +78,7 @@ program
       seconds: +(a.at / 1000).toFixed(3),
       x: a.x,
       y: a.y,
-      visible: a.at >= config.leadIn * 1000 && a.at <= track.duration - config.leadOut * 1000,
+      visible: inCut(a.at, track.duration, config),
       edit: config.edits[i],
     }))
     const details = {

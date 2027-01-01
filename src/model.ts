@@ -198,6 +198,11 @@ export function settings(input: unknown): Settings {
 export type Timeline = Pick<Recording, 'frames' | 'actions' | 'duration'>
 export const clamp = (n: number, min = 0, max = 1) => Math.max(min, Math.min(max, n))
 
+// Keep source shot numbers stable even if trimming excludes an interaction.
+export function inCut(at: number, duration: number, config: Settings) {
+  return at >= config.leadIn * 1000 && at <= duration - config.leadOut * 1000
+}
+
 // Pace rapid automated inputs for a human viewer. Pin each interaction to the
 // same edit point as its source pixels, even across a cut or speed change.
 export function timeline(source: Recording, config: Settings): Timeline {
