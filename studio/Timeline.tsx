@@ -22,7 +22,9 @@ export function Timeline({
     [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800, 3600].find(
       (v) => duration <= v * 11000,
     ) ?? 3600
-  const ticks = Array.from({ length: Math.ceil(duration / (inc * 1000)) }, (_, i) => i * inc)
+  const ticks = Array.from({ length: Math.ceil(duration / (inc * 1000)) }, (_, i) =>
+    Number((i * inc).toFixed(1)),
+  )
   function scrub(e: PointerEvent<HTMLDivElement>) {
     const r = e.currentTarget.getBoundingClientRect()
     seek(clamp((e.clientX - r.left) / r.width) * duration)

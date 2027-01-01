@@ -17,9 +17,13 @@ import { download } from './video'
 
 export const timecode = (t: number) => {
   const ms = Math.max(0, Math.floor(t / 10))
-  return [Math.floor(ms / 6000), Math.floor(ms / 100) % 60, ms % 100]
-    .map((n) => String(n).padStart(2, '0'))
-    .join(':')
+  const [minutes, seconds, hundredths] = [
+    Math.floor(ms / 6000),
+    Math.floor(ms / 100) % 60,
+    ms % 100,
+  ].map((n) => String(n).padStart(2, '0'))
+
+  return minutes + ':' + seconds + '.' + hundredths
 }
 export function Select({
   label,
@@ -295,7 +299,7 @@ export function Inspector({ config: s, update, help, load, duration, name }: Pro
                 max={1}
                 step={0.001}
                 display={timecode(s.start * length)}
-                change={(start) => update({ start: Math.min(start, s.end - 0.01) })}
+                change={(start) => update({ start: Math.max(0, Math.min(start, s.end - 0.01)) })}
               />
               <Slider
                 label="End"
@@ -303,7 +307,7 @@ export function Inspector({ config: s, update, help, load, duration, name }: Pro
                 max={1}
                 step={0.001}
                 display={timecode(s.end * length)}
-                change={(end) => update({ end: Math.max(end, s.start + 0.01) })}
+                change={(end) => update({ end: Math.min(1, Math.max(end, s.start + 0.01)) })}
               />
               <div className="row">
                 Duration<code>{timecode(duration)}</code>

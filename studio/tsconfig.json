@@ -7,5 +7,5 @@
     "types": ["vite/client"],
     "rootDir": ".."
   },
-  "include": ["*.tsx", "*.d.ts"]
+  "include": ["*.tsx", "*.ts"]
 }

@@ -137,3 +137,18 @@ test('captures at viewport resolution and drops private trace payloads', async (
     await page.close()
   }
 })
+
+test('a saved project restores media and styling after reload', async ({ page }) => {
+  const btn = (name: string) => page.getByRole('button', { name, exact: true })
+  await btn('bloom background').click()
+  await btn('Dolomites trip').click()
+  const pending = page.waitForEvent('download')
+  await btn('Save project').click()
+  const zip = await pending
+  expect(zip.suggestedFilename()).toBe('Dolomites trip.take.zip')
+  await page.reload()
+  await expect(btn('dusk background')).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('input[accept=".zip"]').setInputFiles(await zip.path())
+  await expect(btn('bloom background')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.zooms button')).toHaveCount(4)
+})

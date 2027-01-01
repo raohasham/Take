@@ -22,7 +22,8 @@ import {
 import '@fontsource-variable/inter'
 import '@fontsource/ibm-plex-mono/400.css'
 import './style.css'
-import { parseTrace, maxBytes, saveProject } from '../src/trace'
+import { openArchive } from './open'
+import { maxBytes, saveProject } from '../src/trace'
 import { clamp, defaults, dimensions, settings, timeline, type Settings } from '../src/model'
 import { download, Frames, renderer } from './video'
 import { Inspector, timecode, Select } from './Inspector'
@@ -53,7 +54,8 @@ function App() {
   const track = useMemo(() => frames && timeline(frames.source, config), [frames, config])
   const duration = track?.duration ?? 1
   const size = frames ? dimensions(frames.source, config, 1280) : { width: 1280, height: 720 }
-  const request = useRef(0)
+  const request = useRef<AbortController | null>(null)
+  const [opening, setOpening] = useState(false)
   function update(patch: Partial<Settings>) {
     const next = settings({ ...config, ...patch })
     if (JSON.stringify(next) === JSON.stringify(config)) return
@@ -102,17 +104,26 @@ function App() {
   }
   const fail = (e: unknown) => setError(e instanceof Error ? e.message : 'Could not open the file')
   async function load(file?: File) {
-    const id = ++request.current
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
+    const { signal } = controller
+    setOpening(true)
     close()
     setPlaying(false)
     setError('')
     try {
       if (file && file.size > maxBytes) throw new Error('Trace is larger than 128 MiB')
-      const bytes = await (file ?? (await fetch('./roam.zip'))).arrayBuffer()
-      const src = parseTrace(new Uint8Array(bytes))
+      const bytes = await (file ?? (await fetch('./roam.zip', { signal }))).arrayBuffer()
+      const src = await openArchive(bytes, signal)
       const frames = new Frames(src)
-      await frames.get(src.frames[0].key)
-      if (id !== request.current) {
+      try {
+        await frames.get(src.frames[0].key)
+      } catch {
+        frames.dispose()
+        throw new Error('Unable to decode the first screenshot.')
+      }
+      if (signal.aborted) {
         frames.dispose()
         return
       }
@@ -126,7 +137,9 @@ function App() {
       setTime(file ? 0 : 840)
       setExpanded(false)
     } catch (e) {
-      if (id === request.current) fail(e)
+      if (!signal.aborted) fail(e)
+    } finally {
+      if (request.current === controller) setOpening(false)
     }
   }
   useEffect(() => {
@@ -467,6 +480,14 @@ function App() {
       )}
       {modal === 'import' && <Import close={close} open={choose} sample={() => load()} />}
       {modal === 'help' && <Help close={close} />}
+      {opening && project && (
+        <div className="toast" role="status">
+          Opening trace…
+          <button className="secondary" onClick={() => request.current?.abort()}>
+            Cancel
+          </button>
+        </div>
+      )}
       {dragging && <div className="drag">Drop your Playwright trace</div>}
       {error && (
         <div className="toast" role="alert">
