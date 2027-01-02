@@ -1,0 +1,12 @@
+{
+  "speed": 0.9,
+  "camera": "smart",
+  "zoom": 1.12,
+  "edits": {
+    "0": { "caption": "Switch to graphite." },
+    "1": { "caption": "Try titanium." },
+    "2": { "caption": "Back to citrus." },
+    "3": { "caption": "Add it to the bag.", "zoom": 1.22 },
+    "4": { "caption": "Continue shopping." }
+  }
+}

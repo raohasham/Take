@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { subtitles } from './subtitles.js'
 import { studio } from './studio.js'
 import { readFile, stat, mkdir, writeFile } from 'node:fs/promises'
 import { basename, resolve, dirname } from 'node:path'
@@ -131,6 +132,8 @@ for (const [mode, [argument, description]] of Object.entries(modes)) {
         'gif',
         'both',
         'png',
+        'vtt',
+        'srt',
         'project',
       ]),
     )
@@ -144,6 +147,8 @@ for (const [mode, [argument, description]] of Object.entries(modes)) {
     .option('--size <pixels>', 'longest edge, 320–3840 (video 1280, GIF 800)', Number)
     .option('--fps <fps>', 'output frames per second, 1–60 (video 30, GIF 12)', Number)
     .option('--at <seconds>', 'PNG timestamp after edits (default 0)', Number)
+    .option('--narrate <voice.onnx>', 'speak the captions with a local Piper voice')
+    .option('--voiceover <file>', 'mix in a local narration recording from the start')
     .optionsGroup('Frame')
     .option('--theme <name>', Object.keys(themes).join(', ') + ' or #rrggbb')
     .addOption(new Option('--aspect <ratio>', 'output aspect ratio').choices([...aspectRatios]))
@@ -212,6 +217,8 @@ for (const [mode, [argument, description]] of Object.entries(modes)) {
       preset: look,
       at,
       caption = [],
+      narrate,
+      voiceover,
       shotZoom = [],
       viewport,
       captureFps,
@@ -230,8 +237,11 @@ for (const [mode, [argument, description]] of Object.entries(modes)) {
     if (fps !== undefined && !(Number.isInteger(fps) && fps >= 1 && fps <= 60))
       throw new Error('FPS must be an integer between 1 and 60')
     const path = output ?? 'takes/' + basename(input).replace(/(\.(spec|test))?\.[^.]+$/, '')
-    const ext = path.match(/\.(gif|mp4|webm|png|zip)$/i)?.[1].toLowerCase()
+    const ext = path.match(/\.(gif|mp4|webm|png|srt|vtt|zip)$/i)?.[1].toLowerCase()
     const type = format ?? (ext === 'zip' ? 'project' : ext) ?? 'mp4'
+    if ((narrate || voiceover) && !['mp4', 'webm', 'both'].includes(type))
+      throw new Error('Audio requires MP4 or WebM output')
+    if (narrate && voiceover) throw new Error('Choose either --narrate or --voiceover.')
     if (at !== undefined && type !== 'png') throw new Error('--at requires PNG output')
     const root = ext ? path.slice(0, -ext.length - 1) : path
     const seen = new Set<string>()
@@ -253,6 +263,13 @@ for (const [mode, [argument, description]] of Object.entries(modes)) {
         if (seen.has(out))
           throw new Error('Duplicate output name. Narrow your selection with --grep.')
         seen.add(out)
+        if (kind === 'srt' || kind === 'vtt') {
+          const data = subtitles(timeline(source, style), style, kind)
+          await mkdir(dirname(out), { recursive: true })
+          await writeFile(out, data)
+          console.log('✓ ' + out)
+          continue
+        }
         if (kind === 'project') {
           const zip = saveProject(source, style)
           await mkdir(dirname(out), { recursive: true })
@@ -277,6 +294,7 @@ for (const [mode, [argument, description]] of Object.entries(modes)) {
             if (process.stderr.isTTY)
               process.stderr.write('\rRendering ' + kind + '  ' + Math.round(percent * 100) + '% ')
           },
+          gif ? {} : { narrate, voiceover },
         )
         if (process.stderr.isTTY) process.stderr.write('\n')
         console.log(

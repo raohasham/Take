@@ -1,3 +1,4 @@
+import { subtitles, cues } from '../src/subtitles'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { X, Download, UploadCloud, FileArchive, Film, Check } from 'lucide-react'
 import { choices, dimensions, type Settings, type Timeline } from '../src/model'
@@ -228,6 +229,30 @@ export function Export({
                 's · ' +
                 (gif ? 'Looping GIF' : format === 'webm' ? 'VP9 video' : 'H.264 video')}
           </p>
+          {cues(track, config).length > 0 && (
+            <div className="row">
+              Subtitles
+              <div className="actions">
+                {(['srt', 'vtt'] as const).map((ext) => (
+                  <button
+                    type="button"
+                    className="secondary"
+                    key={ext}
+                    aria-label={'Download ' + ext.toUpperCase()}
+                    onClick={() => {
+                      const file = new Blob([subtitles(track, config, ext)], {
+                        type: ext === 'vtt' ? 'text/vtt' : 'application/x-subrip',
+                      })
+                      download(file, name + '.' + ext)
+                    }}
+                  >
+                    <Download size={14} />
+                    {ext.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {error && <p role="alert">{error}</p>}
           <button className="primary wide" onClick={run}>
             <Download size={16} />

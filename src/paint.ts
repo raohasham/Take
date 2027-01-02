@@ -1,3 +1,4 @@
+import { cueAt } from './subtitles.js'
 import {
   clamp,
   indexAt,
@@ -166,12 +167,11 @@ function pointer(
 
 function caption(c: Context, track: Timeline, s: Settings, t: number) {
   const i = indexAt(track.actions, t)
-  const label = s.edits[i]?.caption
-  if (!label || !track.actions[i] || !inCut(track.actions[i].at, track.duration, s)) return
-  const age = t - track.actions[i].at
-  const following = track.actions[i + 1]
-  const until = following && inCut(following.at, track.duration, s) ? following.at : track.duration
-  const end = Math.min(3000, until - track.actions[i].at)
+  const cue = cueAt(track, s, i)
+  if (!cue) return
+  const label = cue.text
+  const age = t - cue.start
+  const end = cue.end - cue.start
   const alpha = ease(age / 180) * ease((end - age) / 200)
   if (!alpha) return
   const { width: w, height: h } = c.canvas

@@ -10,3 +10,5 @@ export {
   type Recording,
 } from './model.js'
 export { render, poster } from './render.js'
+export { cues, subtitles, type Cue } from './subtitles.js'
+export type { AudioOptions } from './narration.js'

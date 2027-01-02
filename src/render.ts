@@ -1,3 +1,4 @@
+import { audioInput, type AudioOptions } from './narration.js'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtemp, mkdir, rename, rm, writeFile } from 'node:fs/promises'
@@ -48,6 +49,7 @@ export async function render(
   size = output.endsWith('.gif') ? 800 : 1280,
   fps = output.endsWith('.gif') ? 12 : 30,
   progress?: (value: number) => void,
+  audio: AudioOptions = {},
 ) {
   if (!/\.(gif|mp4|webm)$/.test(output)) throw new Error('Output must end with .mp4, .webm or .gif')
   if (!Number.isInteger(size) || size < 320 || size > 3840)
@@ -112,6 +114,24 @@ export async function render(
         '+faststart',
       ]
   try {
+    if (output.endsWith('.gif') && (audio.narrate || audio.voiceover))
+      throw new Error('Audio requires MP4 or WebM output')
+    const input = await audioInput(track, settings, audio, tmp)
+    const soundtrack = input.length
+      ? [
+          ...input,
+          '-map',
+          '0:v:0',
+          '-map',
+          '1:a:0',
+          '-af',
+          'apad,atrim=duration=' + count / fps,
+          '-c:a',
+          webm ? 'libopus' : 'aac',
+          '-b:a',
+          '128k',
+        ]
+      : ['-an']
     await encode(
       [
         '-f',
@@ -124,7 +144,7 @@ export async function render(
         String(fps),
         '-i',
         'pipe:0',
-        '-an',
+        ...soundtrack,
         ...codec,
         '-pix_fmt',
         'yuv420p',

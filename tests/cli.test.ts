@@ -102,3 +102,14 @@ test('exports a PNG at an edited timestamp and validates the time', async (t) =>
   await assert.rejects(render('-o', file, '--at', '200'), /outside the clip/)
   assert.ok(png.equals(await readFile(file)))
 })
+
+test('exports text tracks directly and fails early for incompatible audio', async (t) => {
+  const out = join(await temp(t), 'trip.srt')
+  await render('-o', out, '--caption', '1=Pick a day')
+  assert.match(await readFile(out, 'utf8'), /^1\n.* --> .*\nPick a day/)
+  await assert.rejects(render('--format', 'gif', '--voiceover', 'intro.wav'), /Audio requires/)
+  await assert.rejects(
+    render('--narrate', 'voice.onnx', '--voiceover', 'intro.wav'),
+    /Choose either/,
+  )
+})

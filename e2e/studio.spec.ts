@@ -193,3 +193,16 @@ test('opens every example and applies a preset without losing shot edits', async
   await btn('Reset shot').click()
   await expect(page.getByLabel('Shot caption')).toHaveValue('')
 })
+
+test('exports the edited shot as a standalone subtitle track', async ({ page }) => {
+  await page.getByRole('button', { name: 'Edit shot 2' }).click()
+  await page.getByLabel('Shot caption').fill('Change finish')
+  await page.getByRole('button', { name: 'Export video' }).click()
+  const pending = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download VTT' }).click()
+  const file = await pending
+  expect(file.suggestedFilename()).toBe('Forma headphones.vtt')
+  expect(await readFile(await file.path(), 'utf8')).toMatch(
+    /^WEBVTT\n\n1\n.* --> .*\nChange finish/,
+  )
+})

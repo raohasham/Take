@@ -33,7 +33,7 @@ Take sets one worker, no retries, the list reporter, a temporary output director
 | Flag              | Purpose                                                                                                                                                   |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `-o, --output`    | File path or stem. Default is `takes/<name>`. An extension selects the format unless overridden.                                                          |
-| `-f, --format`    | Choose `mp4` (default), `webm`, `gif`, `both` (MP4 and GIF), `png` or `project` (editable ZIP).                                                           |
+| `-f, --format`    | Choose `mp4` (default), `webm`, `gif`, `both` (MP4 and GIF), `png`, `srt`, `vtt` or `project` (editable ZIP).                                             |
 | `--size`, `--fps` | Longest edge in pixels, 320–3840, and frame rate, 1–60. Video defaults to 1280 at 30 fps. GIF defaults to 800 at 12 fps. Dimensions round to even values. |
 | `--quality`       | Video quality, `compact`, `balanced` (default) or `high`.                                                                                                 |
 | `--at`            | PNG timestamp in seconds after edits. Defaults to the first frame.                                                                                        |
@@ -180,7 +180,7 @@ From the repository root, run `npm run verify` with Chromium, FFmpeg and FFprobe
 
 ## Limitations and troubleshooting
 
-- **Missing frames.** Enable screenshots with `--trace on`. Take reads JPEG screencast frames from Playwright ZIPs. It chooses the page with the most frames and assumes a stable viewport. Multi-tab editing and audio are unsupported.
+- **Missing frames.** Enable screenshots with `--trace on`. Take reads JPEG screencast frames from Playwright ZIPs. It chooses the page with the most frames and assumes a stable viewport. Multi-tab editing and capture of page audio are unsupported.
 - **Motion.** Take interpolates the cursor between trace events with usable coordinates. Events without positions cannot trigger zooms. Page animation is limited by Playwright's sampling rate. The editor gives rapid actions a minimum duration and shortens the middle of long gaps, which can hide animation. Turn off the pause cap to retain longer sequences.
 - **Large files.** The trace limit is 128 MiB, with up to 256 MiB of selected unpacked entries, 48 MiB per trace stream and 12 MiB per JPEG. Record shorter workflows if necessary. Only open traces from trusted sources.
 - **Browser export.** Use a secure context such as localhost or HTTPS. MP4 requires H.264 and WebM requires VP9 via WebCodecs. If a codec is missing, try another format or render with the CLI. Studio keeps the output in memory and caps exports at 18,000 video frames or 600 GIF frames. Use the CLI for longer recordings.
@@ -195,3 +195,24 @@ npx take capture walkthrough.mjs --mask-sensitive --mask '.account-number' --mas
 `--mask-sensitive` covers password, email and telephone inputs, common payment and sign-in autocomplete fields, and elements marked `data-private` or `data-take-mask`. Repeat `--mask` with standard CSS selectors for other elements. In the Node API pass `{ maskSensitive: true, mask: ['.account-number'] }` as the fourth argument to `capture`.
 
 Take applies opaque CSS before recording the page, including new matches and navigations. It leaves the underlying values and actions intact. This is a visual aid. It cannot detect arbitrary text, canvas contents, shadow roots, conflicting page styles or unmarked fields. Use test data and inspect every frame before sharing. These options apply to `capture` only. They cannot remove information from an existing trace.
+
+## Narration and subtitles
+
+Edit the captions on the purple shot blocks. Studio's Export dialog offers SRT and WebVTT downloads when at least one caption is visible. The CLI uses the same timestamps for the on-screen captions and the subtitle tracks. Trimming, playback speed and lead-ins all affect cue times.
+
+```sh
+npx take render walkthrough.zip --caption "1=Choose a finish." -o walkthrough.srt
+npx take render walkthrough.zip --caption "1=Choose a finish." -o walkthrough.vtt
+npx take render walkthrough.zip --voiceover ./narration.wav -o walkthrough.webm
+```
+
+Use `--voiceover` for an existing local speech recording. It starts at time zero. Take pads short recordings with silence and cuts longer recordings at the video end. MP4 uses AAC and WebM uses Opus. Without a speech option video exports are silent. Audio is available in the CLI for video exports only.
+
+For offline neural narration, install [Piper](https://github.com/OHF-Voice/piper1-gpl) 1.x separately. Use a local ONNX voice with its matching `.onnx.json` file and check the voice's terms. Set `PIPER_PATH` if the executable is outside your PATH. Take never downloads a model or sends captions to a service. This example uses the included storefront and [caption settings](../examples/styles/voice.json) from a repository checkout.
+
+```sh
+node dist/cli.js render studio/public/forma.zip -c examples/styles/voice.json \
+  --narrate ./voices/en_US-ljspeech-high.onnx --size 1920 -o takes/voice.mp4
+```
+
+Speech starts at each captioned action. If a line cannot finish before the next spoken line or the end, Take stops before replacing your video. Shorten that line, reduce `--speed`, or extend the final shot with `--lead-out`. Voice files and recordings stay separate from project ZIPs.
