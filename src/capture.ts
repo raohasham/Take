@@ -1,6 +1,7 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { maskPage } from './privacy.js'
 import type { Page } from '@playwright/test'
 import { maxBytes, parseTrace, saveProject, type ScreenFrame } from './trace.js'
 import { settings, type Settings } from './model.js'
@@ -9,6 +10,8 @@ export type CaptureOptions = {
   fps?: number
   jpegQuality?: number
   settle?: number
+  mask?: string[]
+  maskSensitive?: boolean
 }
 
 /** Run in a fresh, fixed-size context without any existing video or trace recorder. */
@@ -16,7 +19,13 @@ export async function capture(
   page: Page,
   run: (page: Page) => Promise<void>,
   style: Partial<Settings> = {},
-  { fps = 30, jpegQuality = 94, settle = 450 }: CaptureOptions = {},
+  {
+    fps = 30,
+    jpegQuality = 94,
+    settle = 450,
+    mask = [],
+    maskSensitive = false,
+  }: CaptureOptions = {},
 ) {
   const config = settings(style)
   const size = page.viewportSize()
@@ -33,7 +42,9 @@ export async function capture(
   const tracing = page.context().tracing
   const frames: ScreenFrame[] = []
   let total = 0
+  let unmask: undefined | (() => Promise<void>)
   try {
+    unmask = await maskPage(page, maskSensitive, mask)
     // Keep the continuous compositor stream. Trace thumbnails can be throttled
     // during animations, so the trace is used only to recover input events.
     await tracing.start({ screenshots: false, snapshots: false, sources: false })
@@ -73,6 +84,7 @@ export async function capture(
     const recording = parseTrace(await readFile(path), { ...size, frames })
     return saveProject(recording, config)
   } finally {
+    await unmask?.()
     await rm(temp, { recursive: true, force: true })
   }
 }

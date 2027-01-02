@@ -1,6 +1,6 @@
 {
   "name": "@raohasham/take",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Turn Playwright tests and traces into polished product videos and GIFs, locally.",
   "type": "module",
   "bin": {

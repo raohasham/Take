@@ -185,3 +185,13 @@ From the repository root, run `npm run verify` with Chromium, FFmpeg and FFprobe
 - **Large files.** The trace limit is 128 MiB, with up to 256 MiB of selected unpacked entries, 48 MiB per trace stream and 12 MiB per JPEG. Record shorter workflows if necessary. Only open traces from trusted sources.
 - **Browser export.** Use a secure context such as localhost or HTTPS. MP4 requires H.264 and WebM requires VP9 via WebCodecs. If a codec is missing, try another format or render with the CLI. Studio keeps the output in memory and caps exports at 18,000 video frames or 600 GIF frames. Use the CLI for longer recordings.
 - **Sharing.** Studio uses the current tab's memory. Save a project before reloading. Project files include original screenshot pixels beyond the trim boundaries. They omit the original trace's DOM, source files, requests and form values as metadata. Anything visible on screen can still appear in the project and video.
+
+## Mask private fields during capture
+
+```sh
+npx take capture walkthrough.mjs --mask-sensitive --mask '.account-number' --mask '#profile-photo' -o private.zip
+```
+
+`--mask-sensitive` covers password, email and telephone inputs, common payment and sign-in autocomplete fields, and elements marked `data-private` or `data-take-mask`. Repeat `--mask` with standard CSS selectors for other elements. In the Node API pass `{ maskSensitive: true, mask: ['.account-number'] }` as the fourth argument to `capture`.
+
+Take applies opaque CSS before recording the page, including new matches and navigations. It leaves the underlying values and actions intact. This is a visual aid. It cannot detect arbitrary text, canvas contents, shadow roots, conflicting page styles or unmarked fields. Use test data and inspect every frame before sharing. These options apply to `capture` only. They cannot remove information from an existing trace.

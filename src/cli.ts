@@ -45,7 +45,7 @@ function editShots(style: Settings, captions: string[], zooms: string[], count: 
 const program = new Command()
   .name('take')
   .description('Make product videos from Playwright tests.')
-  .version('0.2.0')
+  .version('0.3.0')
 
 program
   .command('presets')
@@ -193,6 +193,8 @@ for (const [mode, [argument, description]] of Object.entries(modes)) {
   if (mode === 'capture')
     command
       .optionsGroup('Browser capture')
+      .option('--mask-sensitive', 'cover common private fields before recording')
+      .option('--mask <selector>', 'cover a CSS selector before capture, repeatable', collect)
       .option('--viewport <WIDTHxHEIGHT>', 'viewport size in CSS pixels')
       .option('--capture-fps <fps>', 'source frame rate, 1–60 (default 30)', Number)
       .option('--jpeg-quality <number>', 'source quality, 30–100 (default 94)', Number)
@@ -213,6 +215,8 @@ for (const [mode, [argument, description]] of Object.entries(modes)) {
       shotZoom = [],
       viewport,
       captureFps,
+      mask,
+      maskSensitive,
       jpegQuality,
       settle,
       ...overrides
@@ -293,7 +297,9 @@ for (const [mode, [argument, description]] of Object.entries(modes)) {
         visit(await open(file), id),
       )
     else if (mode === 'capture')
-      await visit(await shoot(input, { fps: captureFps, jpegQuality, settle }, viewport))
+      await visit(
+        await shoot(input, { fps: captureFps, jpegQuality, settle, mask, maskSensitive }, viewport),
+      )
     else await visit(await open(input))
   })
 }
